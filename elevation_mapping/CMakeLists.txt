@@ -6,43 +6,41 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(
-  CATKIN_PACKAGE_DEPENDENCIES 
-    eigen_conversions
-    grid_map_core
-    grid_map_ros
-    grid_map_msgs
-    kindr
-    kindr_ros
-    message_filters
-    message_logger
-    pcl_ros
-    roscpp
-    sensor_msgs
-    std_msgs
-    tf
-    tf_conversions
-)
 
-find_package(catkin REQUIRED 
-  COMPONENTS
-    ${CATKIN_PACKAGE_DEPENDENCIES}
-)
+find_package(ament_cmake REQUIRED)
+
+find_package(eigen_conversions REQUIRED)
+find_package(grid_map_core REQUIRED)
+find_package(grid_map_ros REQUIRED)
+find_package(grid_map_msgs REQUIRED)
+find_package(kindr REQUIRED)
+find_package(kindr_ros REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(message_logger REQUIRED)
+find_package(pcl_ros REQUIRED)
+find_package(roscpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf REQUIRED)
+find_package(tf_conversions REQUIRED)
 
 find_package(Boost REQUIRED COMPONENTS system)
 find_package(Eigen3 REQUIRED)
 
-catkin_package(
-  INCLUDE_DIRS
-    include
-    ${Eigen_INCLUDE_DIRS}
-  LIBRARIES
-    ${PROJECT_NAME}_library
-  CATKIN_DEPENDS
-    ${CATKIN_PACKAGE_DEPENDENCIES}
-  DEPENDS
-    Boost
-)
+include_directories(include)
+include_directories(${Eigen_INCLUDE_DIRS})
+
+3catkin_package(
+#  INCLUDE_DIRS
+#    include
+#    ${Eigen_INCLUDE_DIRS}
+#  LIBRARIES
+#    ${PROJECT_NAME}_library
+#  CATKIN_DEPENDS
+#    ${CATKIN_PACKAGE_DEPENDENCIES}
+#  DEPENDS
+#    Boost
+#)
 
 include_directories(
   include
@@ -60,9 +58,9 @@ include_directories(
 add_library(${PROJECT_NAME}_pcl_types
   src/PointXYZRGBConfidenceRatio.cpp
 )
-target_link_libraries(${PROJECT_NAME}_pcl_types
-  ${catkin_LIBRARIES}
-)
+#target_link_libraries(${PROJECT_NAME}_pcl_types
+#  ${catkin_LIBRARIES}
+#)
 
 add_library(${PROJECT_NAME}_library
   src/ElevationMapping.cpp
@@ -80,14 +78,16 @@ add_library(${PROJECT_NAME}_library
   src/sensor_processors/PerfectSensorProcessor.cpp
 )
 
-add_dependencies(${PROJECT_NAME}_library
+target_include_directories(
+    ${PROJECT_NAME}_library PUBLIC include
+)
+ament_target_dependencies(${PROJECT_NAME}_library
   ${PROJECT_NAME}_pcl_types
 )
 
-target_link_libraries(${PROJECT_NAME}_library
-  ${catkin_LIBRARIES}
-  ${PROJECT_NAME}_pcl_types
-  pthread
+install(
+  TARGETS ${PROJECT_NAME}_library
+  DESTINATION lib/${PROJECT_NAME}
 )
 
 ##############
@@ -98,12 +98,13 @@ add_executable(${PROJECT_NAME}
   src/elevation_mapping_node.cpp
 )
 
-add_dependencies(${PROJECT_NAME}
+ament_target_dependencies(${PROJECT_NAME}
   ${PROJECT_NAME}_library
 )
 
-target_link_libraries(${PROJECT_NAME}
-  ${PROJECT_NAME}_library
+install(TARGETS
+  ${PROJECT_NAME}
+  DESTINATION lib/${PROJECT_NAME}_library
 )
 
 #############
@@ -115,26 +116,17 @@ install(
     ${PROJECT_NAME}
     ${PROJECT_NAME}_pcl_types
     ${PROJECT_NAME}_library
-  ARCHIVE DESTINATION
-    ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION
-    ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION
-    ${CATKIN_PACKAGE_BIN_DESTINATION}
+  DESTINATION
+    lib/${PROJECT_NAME}
 )
 
-install(
-  DIRECTORY 
-    include/${PROJECT_NAME}/
-  DESTINATION 
-    ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
-)
+
 
 install(
   DIRECTORY 
     config
   DESTINATION 
-    ${CATKIN_PACKAGE_SHARE_DESTINATION}
+    share/${PROJECT_NAME}
 )
 
 ##########
@@ -256,7 +248,9 @@ endif()
 ## Clang ##
 ###########
 
-find_package(cmake_clang_tools QUIET)
-if(cmake_clang_tools_FOUND)
-  add_default_clang_tooling()
-endif(cmake_clang_tools_FOUND)
+#find_package(cmake_clang_tools QUIET)
+#if(cmake_clang_tools_FOUND)
+#  add_default_clang_tooling()
+#endif(cmake_clang_tools_FOUND)
+
+ament_package()
