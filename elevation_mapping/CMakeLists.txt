@@ -9,20 +9,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(ament_cmake REQUIRED)
 
-find_package(eigen_conversions REQUIRED)
+find_package(tf2_eigen REQUIRED)
 find_package(grid_map_core REQUIRED)
 find_package(grid_map_ros REQUIRED)
 find_package(grid_map_msgs REQUIRED)
 find_package(kindr REQUIRED)
 find_package(kindr_ros REQUIRED)
 find_package(message_filters REQUIRED)
-find_package(message_logger REQUIRED)
 find_package(pcl_ros REQUIRED)
-find_package(roscpp REQUIRED)
+find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
-find_package(tf REQUIRED)
-find_package(tf_conversions REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_eigen REQUIRED)
 
 find_package(Boost REQUIRED COMPONENTS system)
 find_package(Eigen3 REQUIRED)
@@ -30,7 +29,17 @@ find_package(Eigen3 REQUIRED)
 include_directories(include)
 include_directories(${Eigen_INCLUDE_DIRS})
 
-3catkin_package(
+get_filename_component(_curr_dir "${CMAKE_CURRENT_LIST_DIR}" ABSOLUTE)
+get_filename_component(_elevation_mapping "${_curr_dir}" DIRECTORY)
+get_filename_component(_vision_dep "${_elevation_mapping}" DIRECTORY)
+get_filename_component(_src_dir "${_vision_dep}" DIRECTORY)
+get_filename_component(_ws_dir "${_src_dir}" DIRECTORY)
+set(_ws_install "${_ws_dir}/install")
+if(EXISTS "${_ws_install}")
+  list(APPEND CMAKE_PREFIX_PATH "${_ws_install}")
+endif()
+
+#catkin_package(
 #  INCLUDE_DIRS
 #    include
 #    ${Eigen_INCLUDE_DIRS}
@@ -46,8 +55,7 @@ include_directories(
   include
   SYSTEM
     ${Boost_INCLUDE_DIRS}
-    ${catkin_INCLUDE_DIRS}
-    ${Eigen_INCLUDE_DIRS}
+    ${EIGEN3_INCLUDE_DIR}
 )
 
 ###########
@@ -58,9 +66,10 @@ include_directories(
 add_library(${PROJECT_NAME}_pcl_types
   src/PointXYZRGBConfidenceRatio.cpp
 )
-#target_link_libraries(${PROJECT_NAME}_pcl_types
-#  ${catkin_LIBRARIES}
-#)
+ament_target_dependencies(${PROJECT_NAME}_pcl_types
+  pcl_ros
+  grid_map_core
+)
 
 add_library(${PROJECT_NAME}_library
   src/ElevationMapping.cpp
@@ -82,7 +91,22 @@ target_include_directories(
     ${PROJECT_NAME}_library PUBLIC include
 )
 ament_target_dependencies(${PROJECT_NAME}_library
+  tf2_eigen
+  grid_map_core
+  grid_map_ros
+  grid_map_msgs
+  kindr
+  kindr_ros
+  message_filters
+  pcl_ros
+  sensor_msgs
+  std_msgs
+  tf2
+  tf2_eigen
+)
+target_link_libraries(${PROJECT_NAME}_library
   ${PROJECT_NAME}_pcl_types
+  ${Boost_LIBRARIES}
 )
 
 install(
@@ -99,7 +123,22 @@ add_executable(${PROJECT_NAME}
 )
 
 ament_target_dependencies(${PROJECT_NAME}
+  tf2_eigen
+  grid_map_core
+  grid_map_ros
+  grid_map_msgs
+  kindr
+  kindr_ros
+  message_filters
+  pcl_ros
+  sensor_msgs
+  std_msgs
+  tf2
+  tf2_eigen
+)
+target_link_libraries(${PROJECT_NAME}
   ${PROJECT_NAME}_library
+  ${Boost_LIBRARIES}
 )
 
 install(TARGETS
@@ -133,7 +172,8 @@ install(
 ## Test ##
 ##########
 
-if(CATKIN_ENABLE_TESTING)
+# TODO: Update tests for ROS 2
+if(FALSE)  # CATKIN_ENABLE_TESTING - disabled for now
   find_package(catkin REQUIRED
     COMPONENTS
       ${CATKIN_PACKAGE_DEPENDENCIES}
@@ -242,7 +282,7 @@ if(CATKIN_ENABLE_TESTING)
         test_${PROJECT_NAME}_thread_safe_parameter_wrapper
       )
   endif()
-endif()
+endif()  # End of test section (disabled)
 
 ###########
 ## Clang ##

@@ -10,13 +10,13 @@
   <url type="bugtracker">http://github.com/anybotics/elevation_mapping/issues</url>
   <author email="pfankhauser@anybotics.com">Péter Fankhauser</author>
 
-  <buildtool_depend>catkin</buildtool_depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
 
 <!--   <build_depend>cmake_clang_tools</build_depend> -->
 
   <depend>boost</depend>
   <depend>eigen</depend>
-  <depend>eigen_conversions</depend>
+  <depend>tf2_eigen</depend>
   <depend>grid_map_core</depend>
   <depend>grid_map_filters</depend>
   <depend>grid_map_msgs</depend>
@@ -24,13 +24,11 @@
   <depend>kindr</depend>
   <depend>kindr_ros</depend>
   <depend>message_filters</depend>
-  <depend>message_logger</depend>
   <depend>pcl_ros</depend>
-  <depend>roscpp</depend>
+  <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
-  <depend>tf</depend>
-  <depend>tf_conversions</depend>
+  <depend>tf2</depend>
 
 <!--   <test_depend>cmake_code_coverage</test_depend> -->
   <test_depend>grid_map_filters</test_depend>
