@@ -20,9 +20,9 @@ class PerfectSensorProcessor : public SensorProcessorBase {
  public:
   /*!
    * Constructor.
-   * @param nodeHandle the ROS node handle.
+   * @param node the ROS node.
    */
-  PerfectSensorProcessor(ros::NodeHandle& nodeHandle, const SensorProcessorBase::GeneralParameters& generalParameters);
+  PerfectSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.

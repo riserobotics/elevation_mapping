@@ -20,9 +20,9 @@ class LaserSensorProcessor : public SensorProcessorBase {
  public:
   /*!
    * Constructor.
-   * @param nodeHandle the ROS node handle.
+   * @param node the ROS node.
    */
-  LaserSensorProcessor(ros::NodeHandle& nodeHandle, const SensorProcessorBase::GeneralParameters& generalParameters);
+  LaserSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.
@@ -30,6 +30,8 @@ class LaserSensorProcessor : public SensorProcessorBase {
   ~LaserSensorProcessor() override;
 
  private:
+  std::string input_name_;
+
   /*!
    * Reads and verifies the parameters.
    * @return true if successful.

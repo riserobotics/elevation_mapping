@@ -173,116 +173,116 @@ install(
 ##########
 
 # TODO: Update tests for ROS 2
-if(FALSE)  # CATKIN_ENABLE_TESTING - disabled for now
-  find_package(catkin REQUIRED
-    COMPONENTS
-      ${CATKIN_PACKAGE_DEPENDENCIES}
-      grid_map_filters
-      roslaunch
-      rostest
-  )
-
-  # Cummulative distribution
-  catkin_add_gtest(test_${PROJECT_NAME}_cumulative_distribution
-    test/ElevationMapTest.cpp
-    test/test_elevation_mapping.cpp
-    test/WeightedEmpiricalCumulativeDistributionFunctionTest.cpp
-  )
-  add_dependencies(test_${PROJECT_NAME}_cumulative_distribution
-    ${PROJECT_NAME}_library
-  )
-  target_link_libraries(test_${PROJECT_NAME}_cumulative_distribution
-    ${PROJECT_NAME}_library
-  )
-  target_include_directories(test_${PROJECT_NAME}_cumulative_distribution
-    PRIVATE
-      include
-  )
-  target_include_directories(test_${PROJECT_NAME}_cumulative_distribution
-    SYSTEM PUBLIC
-      ${catkin_INCLUDE_DIRS}
-  )
-
-  # Input sources
-  add_rostest_gtest(test_${PROJECT_NAME}_input_sources
-    test/input_sources/input_sources.test
-    test/input_sources/test_input_sources.cpp
-    test/input_sources/InputSourcesTest.cpp
-  )
-  add_dependencies(test_${PROJECT_NAME}_input_sources
-    ${PROJECT_NAME}_library
-  )
-  target_link_libraries(test_${PROJECT_NAME}_input_sources
-    ${PROJECT_NAME}_library
-  )
-  target_include_directories(test_${PROJECT_NAME}_input_sources
-    PRIVATE
-      include
-  )
-  target_include_directories(test_${PROJECT_NAME}_input_sources SYSTEM PUBLIC
-    ${Boost_INCLUDE_DIRS}
-    ${catkin_INCLUDE_DIRS}
-    ${Eigen_INCLUDE_DIRS}
-  )
-
-  # Postprocessor
-  add_rostest_gtest(test_${PROJECT_NAME}_postprocessor
-    test/postprocessing/postprocessor.test
-    test/postprocessing/main.cpp
-    test/postprocessing/PostprocessorTest.cpp
-  )
-  add_dependencies(test_${PROJECT_NAME}_postprocessor
-    ${PROJECT_NAME}_library
-  )
-  target_include_directories(test_${PROJECT_NAME}_postprocessor PRIVATE
-    include
-  )
-  target_include_directories(test_${PROJECT_NAME}_postprocessor SYSTEM PUBLIC
-    ${catkin_INCLUDE_DIRS}
-  )
-  target_link_libraries(test_${PROJECT_NAME}_postprocessor
-    ${GTEST_LIBRARIES}
-    ${PROJECT_NAME}_library
-    ${catkin_LIBRARIES}
-  )
-
-  # Thread safe parameter wrapper test
-  catkin_add_gtest(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-    test/ThreadSafeParameterWrapperTest.cpp
-  )
-  add_dependencies(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-    ${PROJECT_NAME}_library
-  )
-  target_link_libraries(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-    ${PROJECT_NAME}_library
-    ${catkin_LIBRARIES}
-    gtest_main
-  )
-  target_include_directories(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-    PRIVATE
-    include
-  )
-  target_include_directories(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-    SYSTEM PUBLIC
-    ${catkin_INCLUDE_DIRS}
-  )
-
-  find_package(cmake_code_coverage QUIET)
-  if(cmake_code_coverage_FOUND)
-      add_gtest_coverage(TEST_BUILD_TARGETS
-        test_${PROJECT_NAME}_cumulative_distribution
-      )
-      add_rostest_coverage(TEST_BUILD_TARGETS
-        test_${PROJECT_NAME}_input_sources
-      )
-      add_rostest_coverage(TEST_BUILD_TARGETS
-        test_${PROJECT_NAME}_postprocessor
-      )
-      add_gtest_coverage(TEST_BUILD_TARGETS
-        test_${PROJECT_NAME}_thread_safe_parameter_wrapper
-      )
-  endif()
-endif()  # End of test section (disabled)
+#if(FALSE)  # CATKIN_ENABLE_TESTING - disabled for now
+#  find_package(catkin REQUIRED
+#    COMPONENTS
+#      ${CATKIN_PACKAGE_DEPENDENCIES}
+#      grid_map_filters
+#      roslaunch
+#      rostest
+#  )
+#
+#  # Cummulative distribution
+#  catkin_add_gtest(test_${PROJECT_NAME}_cumulative_distribution
+#    test/ElevationMapTest.cpp
+#    test/test_elevation_mapping.cpp
+#    test/WeightedEmpiricalCumulativeDistributionFunctionTest.cpp
+#  )
+#  add_dependencies(test_${PROJECT_NAME}_cumulative_distribution
+#    ${PROJECT_NAME}_library
+#  )
+#  target_link_libraries(test_${PROJECT_NAME}_cumulative_distribution
+#    ${PROJECT_NAME}_library
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_cumulative_distribution
+#    PRIVATE
+#      include
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_cumulative_distribution
+#    SYSTEM PUBLIC
+#      ${catkin_INCLUDE_DIRS}
+#  )
+#
+#  # Input sources
+#  add_rostest_gtest(test_${PROJECT_NAME}_input_sources
+#    test/input_sources/input_sources.test
+#    test/input_sources/test_input_sources.cpp
+#    test/input_sources/InputSourcesTest.cpp
+#  )
+#  add_dependencies(test_${PROJECT_NAME}_input_sources
+#    ${PROJECT_NAME}_library
+#  )
+#  target_link_libraries(test_${PROJECT_NAME}_input_sources
+#    ${PROJECT_NAME}_library
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_input_sources
+#    PRIVATE
+#      include
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_input_sources SYSTEM PUBLIC
+#    ${Boost_INCLUDE_DIRS}
+#    ${catkin_INCLUDE_DIRS}
+#    ${Eigen_INCLUDE_DIRS}
+#  )
+#
+#  # Postprocessor
+#  add_rostest_gtest(test_${PROJECT_NAME}_postprocessor
+#    test/postprocessing/postprocessor.test
+#    test/postprocessing/main.cpp
+#    test/postprocessing/PostprocessorTest.cpp
+#  )
+#  add_dependencies(test_${PROJECT_NAME}_postprocessor
+#    ${PROJECT_NAME}_library
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_postprocessor PRIVATE
+#    include
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_postprocessor SYSTEM PUBLIC
+#    ${catkin_INCLUDE_DIRS}
+#  )
+#  target_link_libraries(test_${PROJECT_NAME}_postprocessor
+#    ${GTEST_LIBRARIES}
+#    ${PROJECT_NAME}_library
+#    ${catkin_LIBRARIES}
+#  )
+#
+#  # Thread safe parameter wrapper test
+#  catkin_add_gtest(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#    test/ThreadSafeParameterWrapperTest.cpp
+#  )
+#  add_dependencies(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#    ${PROJECT_NAME}_library
+#  )
+#  target_link_libraries(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#    ${PROJECT_NAME}_library
+#    ${catkin_LIBRARIES}
+#    gtest_main
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#    PRIVATE
+#    include
+#  )
+#  target_include_directories(test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#    SYSTEM PUBLIC
+#    ${catkin_INCLUDE_DIRS}
+#  )
+#
+#  find_package(cmake_code_coverage QUIET)
+#  if(cmake_code_coverage_FOUND)
+#      add_gtest_coverage(TEST_BUILD_TARGETS
+#        test_${PROJECT_NAME}_cumulative_distribution
+#      )
+#      add_rostest_coverage(TEST_BUILD_TARGETS
+#        test_${PROJECT_NAME}_input_sources
+#      )
+#      add_rostest_coverage(TEST_BUILD_TARGETS
+#        test_${PROJECT_NAME}_postprocessor
+#      )
+#      add_gtest_coverage(TEST_BUILD_TARGETS
+#        test_${PROJECT_NAME}_thread_safe_parameter_wrapper
+#      )
+#  endif()
+#endif()  # End of test section (disabled)
 
 ###########
 ## Clang ##

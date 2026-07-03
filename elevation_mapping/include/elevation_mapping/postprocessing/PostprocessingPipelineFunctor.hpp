@@ -38,7 +38,7 @@ class PostprocessingPipelineFunctor {
    * @brief Explicit Constructor.
    * @param nodeHandle The node handle to read parameters from and to publish output data.
    */
-  explicit PostprocessingPipelineFunctor(ros::NodeHandle& nodeHandle);
+  explicit PostprocessingPipelineFunctor(rclcpp::Node& node);
 
   /**
    * @brief Destructor.
@@ -66,14 +66,17 @@ class PostprocessingPipelineFunctor {
   bool hasSubscribers() const;
 
  private:
+  //! @brief Declares all ROS parameters.
+  void declareParameters();
+ 
   //! @brief Reads in the parameters from the ROS parameter server.
   void readParameters();
 
   //! ROS nodehandle.
-  ros::NodeHandle& nodeHandle_;
+  rclcpp::Node& node_;
 
   //! Grid map publisher.
-  ros::Publisher publisher_;
+  rclcpp::Publisher<grid_map_msgs::GridMap>::SharedPtr publisher_;
 
   //! Filter chain.
   filters::FilterChain<grid_map::GridMap> filterChain_;

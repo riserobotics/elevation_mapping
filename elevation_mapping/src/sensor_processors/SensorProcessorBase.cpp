@@ -28,12 +28,21 @@
 
 namespace elevation_mapping {
 
-SensorProcessorBase::SensorProcessorBase(ros::NodeHandle& nodeHandle, const GeneralParameters& generalConfig)
-    : nodeHandle_(nodeHandle), firstTfAvailable_(false) {
+SensorProcessorBase::SensorProcessorBase(rclcpp::Node& node, std::string input_name, const GeneralParameters& generalConfig)
+    : input_name_(input_name + "/"), SensorProcessorBase::SensorProcessorBase(node, generalConfig) {}
+
+SensorProcessorBase::SensorProcessorBase(rclcpp::Node& node, const GeneralParameters& generalConfig)
+    : node_(node), firstTfAvailable_(false) {
   pcl::console::setVerbosityLevel(pcl::console::L_ERROR);
   transformationSensorToMap_.setIdentity();
   generalParameters_ = generalConfig;
-  ROS_DEBUG(
+
+  node_->declare_parameter<double>(input_name_ + "sensor_processor/ignore_points_above", std::numeric_limits<double>::infinity());
+  node_->declare_parameter<double>(input_name_ + "sensor_processor/ignore_points_below", std::numeric_limits<double>::infinity());
+  node_->declare_parameter<double>(input_name_ + "sensor_processor/apply_voxelgrid_filter", false);
+  node_->declare_parameter<double>(input_name_ + "sensor_processor/voxelgrid_filter_size", 0.0);
+
+  RCLCPP_DEBUG(node->get_logger(),
       "Sensor processor general parameters are:"
       "\n\t- robot_base_frame_id: %s"
       "\n\t- map_frame_id: %s",
@@ -44,13 +53,11 @@ SensorProcessorBase::~SensorProcessorBase() = default;
 
 bool SensorProcessorBase::readParameters() {
   Parameters parameters;
-  nodeHandle_.param("sensor_processor/ignore_points_above", parameters.ignorePointsUpperThreshold_,
-                    std::numeric_limits<double>::infinity());
-  nodeHandle_.param("sensor_processor/ignore_points_below", parameters.ignorePointsLowerThreshold_,
-                    -std::numeric_limits<double>::infinity());
+  node_->get_parameter(input_name_ + "sensor_processor/ignore_points_above", parameters.ignorePointsUpperThreshold_);
+  node->get_parameter(input_name_ + "sensor_processor/ignore_points_below", parameters.ignorePointsLowerThreshold_);
 
-  nodeHandle_.param("sensor_processor/apply_voxelgrid_filter", parameters.applyVoxelGridFilter_, false);
-  nodeHandle_.param("sensor_processor/voxelgrid_filter_size", parameters.sensorParameters_["voxelgrid_filter_size"], 0.0);
+  node_->get_parameter(input_name_ + "sensor_processor/apply_voxelgrid_filter", parameters.applyVoxelGridFilter_);
+  node->get_parameter(input_name_ + "sensor_processor/voxelgrid_filter_size", parameters.sensorParameters_["voxelgrid_filter_size"]);
   parameters_.setData(parameters);
   return true;
 }
@@ -59,11 +66,10 @@ bool SensorProcessorBase::process(const PointCloudType::ConstPtr pointCloudInput
                                   const PointCloudType::Ptr pointCloudMapFrame, Eigen::VectorXf& variances, std::string sensorFrame) {
   const Parameters parameters{parameters_.getData()};
   sensorFrameId_ = sensorFrame;
-  ROS_DEBUG("Sensor Processor processing for frame %s", sensorFrameId_.c_str());
+  RCLCPP_DEBUG(node_->get_logger(), "Sensor Processor processing for frame %s", sensorFrameId_.c_str());
 
   // Update transformation at timestamp of pointcloud
-  ros::Time timeStamp;
-  timeStamp.fromNSec(1000 * pointCloudInput->header.stamp);
+  rclcpp::Time timeStamp(1000 * pointCloudInput->header.stamp);
   if (!updateTransformations(timeStamp)) {
     return false;
   }
@@ -89,10 +95,10 @@ bool SensorProcessorBase::process(const PointCloudType::ConstPtr pointCloudInput
   return computeVariances(pointCloudSensorFrame, robotPoseCovariance, variances);
 }
 
-bool SensorProcessorBase::updateTransformations(const ros::Time& timeStamp) {
+bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
   const Parameters parameters{parameters_.getData()};
   try {
-    transformListener_.waitForTransform(sensorFrameId_, generalParameters_.mapFrameId_, timeStamp, ros::Duration(1.0));
+    transformListener_.waitForTransform(sensorFrameId_, generalParameters_.mapFrameId_, timeStamp, rclcpp::Duration::from_seconds(1.0));
 
     tf::StampedTransform transformTf;
     transformListener_.lookupTransform(generalParameters_.mapFrameId_, sensorFrameId_, timeStamp, transformTf);
@@ -120,23 +126,22 @@ bool SensorProcessorBase::updateTransformations(const ros::Time& timeStamp) {
     if (!firstTfAvailable_) {
       return false;
     }
-    ROS_ERROR("%s", ex.what());
+    RCLCPP_ERROR(node_->get_logger(), "%s", ex.what());
     return false;
   }
 }
 
 bool SensorProcessorBase::transformPointCloud(PointCloudType::ConstPtr pointCloud, PointCloudType::Ptr pointCloudTransformed,
                                               const std::string& targetFrame) {
-  ros::Time timeStamp;
-  timeStamp.fromNSec(1000 * pointCloud->header.stamp);
+  rclcpp::Time timeStamp(1000 * pointCloud->header.stamp);
   const std::string inputFrameId(pointCloud->header.frame_id);
 
   tf::StampedTransform transformTf;
   try {
-    transformListener_.waitForTransform(targetFrame, inputFrameId, timeStamp, ros::Duration(1.0), ros::Duration(0.001));
+    transformListener_.waitForTransform(targetFrame, inputFrameId, timeStamp, rclcpp::Duration::from_seconds(1.0), rclcpp::Duration::from_seconds(0.001));
     transformListener_.lookupTransform(targetFrame, inputFrameId, timeStamp, transformTf);
   } catch (tf::TransformException& ex) {
-    ROS_ERROR("%s", ex.what());
+    RCLCPP_ERROR(node_->get_logger(), "%s", ex.what());
     return false;
   }
 
@@ -145,7 +150,7 @@ bool SensorProcessorBase::transformPointCloud(PointCloudType::ConstPtr pointClou
   pcl::transformPointCloud(*pointCloud, *pointCloudTransformed, transform.cast<float>());
   pointCloudTransformed->header.frame_id = targetFrame;
 
-  ROS_DEBUG_THROTTLE(5, "Point cloud transformed to frame %s for time stamp %f.", targetFrame.c_str(),
+  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), 5, "Point cloud transformed to frame %s for time stamp %f.", targetFrame.c_str(),
                      pointCloudTransformed->header.stamp / 1000.0);
   return true;
 }
@@ -155,7 +160,7 @@ void SensorProcessorBase::removePointsOutsideLimits(PointCloudType::ConstPtr ref
   if (!std::isfinite(parameters.ignorePointsLowerThreshold_) && !std::isfinite(parameters.ignorePointsUpperThreshold_)) {
     return;
   }
-  ROS_DEBUG("Limiting point cloud to the height interval of [%f, %f] relative to the robot base.", parameters.ignorePointsLowerThreshold_,
+  RCLCPP_DEBUG(node_->get_logger(), "Limiting point cloud to the height interval of [%f, %f] relative to the robot base.", parameters.ignorePointsLowerThreshold_,
             parameters.ignorePointsUpperThreshold_);
 
   pcl::PassThrough<pcl::PointXYZRGBConfidenceRatio> passThroughFilter(true);
@@ -176,7 +181,7 @@ void SensorProcessorBase::removePointsOutsideLimits(PointCloudType::ConstPtr ref
     pointCloud->swap(tempPointCloud);
   }
 
-  ROS_DEBUG("removePointsOutsideLimits() reduced point cloud to %i points.", (int)pointClouds[0]->size());
+  RCLCPP_DEBUG(node_->get_logger(), "removePointsOutsideLimits() reduced point cloud to %i points.", (int)pointClouds[0]->size());
 }
 
 bool SensorProcessorBase::filterPointCloud(const PointCloudType::Ptr pointCloud) {
@@ -200,7 +205,7 @@ bool SensorProcessorBase::filterPointCloud(const PointCloudType::Ptr pointCloud)
     voxelGridFilter.filter(tempPointCloud);
     pointCloud->swap(tempPointCloud);
   }
-  ROS_DEBUG_THROTTLE(2, "cleanPointCloud() reduced point cloud to %i points.", static_cast<int>(pointCloud->size()));
+  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), 2, "cleanPointCloud() reduced point cloud to %i points.", static_cast<int>(pointCloud->size()));
   return true;
 }
 

@@ -6,17 +6,20 @@
  *   Institute: ETH Zurich, ANYbotics
  */
 
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
 #include "elevation_mapping/ElevationMapping.hpp"
 
 int main(int argc, char** argv) {
-  ros::init(argc, argv, "elevation_mapping");
-  ros::NodeHandle nodeHandle("~");
-  elevation_mapping::ElevationMapping elevationMap(nodeHandle);
+  rclcpp::init(argc, argv);
 
-  // Spin
-  ros::AsyncSpinner spinner(nodeHandle.param("num_callback_threads", 1));  // Use n threads
-  spinner.start();
-  ros::waitForShutdown();
-  return 0;
+  rclcpp::NodeOptions options;
+  options.automatically_declare_parameters_from_overrides(true);
+
+  std::shared_ptr<elevation_mapping::ElevationMapping> node = std::make_shared<elevation_mapping::ElevationMapping>();
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(node);
+  executor.spin();
+
+	rclcpp::shutdown();
+	return 0;
 }

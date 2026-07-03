@@ -9,7 +9,7 @@
 #pragma once
 
 // ROS
-#include <ros/ros.h>
+#include "rclcpp/rclcpp.hpp"
 #include <tf/transform_listener.h>
 
 // Eigen
@@ -53,11 +53,17 @@ class SensorProcessorBase {
 
   /*!
    * Constructor.
-   * @param nodeHandle the ROS node handle.
+   * @param nodeHandle the ROS node.
    * @param generalConfig General parameters that the sensor processor must know in order to work. // TODO (magnus) improve documentation.
    */
-  SensorProcessorBase(ros::NodeHandle& nodeHandle, const GeneralParameters& generalConfig);
-
+  SensorProcessorBase(rclcpp::Node& node, const GeneralParameters& generalConfig);
+  /*!
+   * Constructor including input device name.
+   * @param nodeHandle the ROS node handle.
+   * @param input_name Input device name, used as prefix for parameters.
+   * @param generalConfig General parameters that the sensor processor must know in order to work. // TODO (magnus) improve documentation.
+   */
+  SensorProcessorBase(rclcpp::Node& node, std::string input_name, const GeneralParameters& generalConfig)
   /*!
    * Destructor.
    */
@@ -119,7 +125,7 @@ class SensorProcessorBase {
    * @param timeStamp the time stamp for the transformation.
    * @return true if successful.
    */
-  bool updateTransformations(const ros::Time& timeStamp);
+  bool updateTransformations(const rclcpp::Time& timeStamp);
 
   /*!
    * Transforms the point cloud the a target frame.
@@ -137,7 +143,10 @@ class SensorProcessorBase {
   void removePointsOutsideLimits(PointCloudType::ConstPtr reference, std::vector<PointCloudType::Ptr>& pointClouds);
 
   //! ROS nodehandle.
-  ros::NodeHandle& nodeHandle_;
+  rclcpp::Node& node_;
+
+  //! Input device name (used to determine ROS parameters)
+  std::string input_name_ = "";
 
   //! TF transform listener.
   tf::TransformListener transformListener_;

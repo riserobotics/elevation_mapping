@@ -20,9 +20,9 @@ class StructuredLightSensorProcessor : public SensorProcessorBase {
  public:
   /*!
    * Constructor.
-   * @param nodeHandle the ROS node handle.
+   * @param node the ROS node.
    */
-  StructuredLightSensorProcessor(ros::NodeHandle& nodeHandle, const SensorProcessorBase::GeneralParameters& generalParameters);
+  StructuredLightSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.

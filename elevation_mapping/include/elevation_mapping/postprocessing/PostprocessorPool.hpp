@@ -37,9 +37,9 @@ class PostprocessorPool {
   /**
    * @brief Constructor.
    * @param poolSize The number of worker threads to allocate.
-   * @param nodeHandle The node handle used to configure the task to run and to publish the finished tasks.
+   * @param node The node used to configure the task to run and to publish the finished tasks.
    */
-  PostprocessorPool(std::size_t poolSize, ros::NodeHandle nodeHandle);
+  PostprocessorPool(std::size_t poolSize, rclcpp::Node node);
 
   /**
    * @brief Destructor.
@@ -76,6 +76,8 @@ class PostprocessorPool {
   //! be protected by availableServicesMutex_.
   boost::mutex availableServicesMutex_;
   std::deque<size_t> availableServices_;
+
+  rclcpp::Node* node_;
 };
 
 }  // namespace elevation_mapping

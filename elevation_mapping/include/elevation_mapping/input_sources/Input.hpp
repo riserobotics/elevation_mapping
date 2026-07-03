@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <XmlRpc.h>
-#include <ros/ros.h>
 #include <string>
+
+#include "rclcpp/rclcpp.hpp"
 
 #include "elevation_mapping/ThreadSafeDataWrapper.hpp"
 #include "elevation_mapping/sensor_processors/SensorProcessorBase.hpp"
@@ -29,10 +29,10 @@ class Input {
 
   /**
    * @brief Constructor.
-   * @param nh Reference to the nodeHandle of the manager. Used to subscribe
+   * @param node Reference to the node of the manager. Used to subscribe
    * to inputs.
    */
-  explicit Input(ros::NodeHandle nh);
+  explicit Input(rclcpp::Node node);
 
   /**
    * Whether the input source is enabled or not.
@@ -49,8 +49,7 @@ class Input {
    * @param generalSensorProcessorParameters Parameters shared by all sensor processors.
    * @return True if configuring was successful.
    */
-  bool configure(std::string name, const XmlRpc::XmlRpcValue& configuration,
-                 const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters);
+  bool configure(std::string name, const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters);
 
   /**
    * @brief Registers the corresponding callback in the elevationMap.
@@ -88,8 +87,8 @@ class Input {
                                 const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters);
 
   // ROS connection.
-  ros::Subscriber subscriber_;
-  ros::NodeHandle nodeHandle_;
+  rclcpp::SubscriptionBase::SharedPtr subscriber_;
+  rclcpp::Node node_;
 
   //! Sensor processor
   SensorProcessorBase::Ptr sensorProcessor_;
@@ -109,10 +108,10 @@ class Input {
 template <typename MsgT>
 void Input::registerCallback(ElevationMapping& map, CallbackT<MsgT> callback) {
   const Parameters parameters{parameters_.getData()};
-  subscriber_ = nodeHandle_.subscribe<MsgT>(
+  subscriber_ = node_->create_subscription<MsgT>(
       parameters.topic_, parameters.queueSize_,
       std::bind(callback, std::ref(map), std::placeholders::_1, parameters.publishOnUpdate_, std::ref(sensorProcessor_)));
-  ROS_INFO("Subscribing to %s: %s, queue_size: %i.", parameters.type_.c_str(), parameters.topic_.c_str(), parameters.queueSize_);
+  RCLCPP_INFO(node_->get_logger(), "Subscribing to %s: %s, queue_size: %i.", parameters.type_.c_str(), parameters.topic_.c_str(), parameters.queueSize_);
 }
 
 }  // namespace elevation_mapping

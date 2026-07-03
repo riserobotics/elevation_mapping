@@ -17,7 +17,7 @@
 #include <geometry_msgs/PoseWithCovarianceStamped.h>
 #include <message_filters/cache.h>
 #include <message_filters/subscriber.h>
-#include <ros/ros.h>
+#include "rclcpp/rclcpp.hpp"
 #include <sensor_msgs/PointCloud2.h>
 #include <std_srvs/Empty.h>
 #include <std_srvs/Trigger.h>
@@ -52,9 +52,9 @@ class ElevationMapping {
   /*!
    * Constructor.
    *
-   * @param nodeHandle the ROS node handle.
+   * @param node the ROS node.
    */
-  explicit ElevationMapping(ros::NodeHandle& nodeHandle);
+  explicit ElevationMapping(rclcpp::Node& node);
 
   /*!
    * Destructor.
@@ -78,7 +78,7 @@ class ElevationMapping {
    *
    * @param timerEvent    The timer event.
    */
-  void mapUpdateTimerCallback(const ros::TimerEvent& timerEvent);
+  void mapUpdateTimerCallback();
 
   /*!
    * Callback function for the fused map publish timer. Publishes the fused map
@@ -86,14 +86,14 @@ class ElevationMapping {
    *
    * @param timerEvent    The timer event.
    */
-  void publishFusedMapCallback(const ros::TimerEvent& timerEvent);
+  void publishFusedMapCallback();
 
   /*!
    * Callback function for cleaning map based on visibility ray tracing.
    *
    * @param timerEvent  The timer event.
    */
-  void visibilityCleanupCallback(const ros::TimerEvent& timerEvent);
+  void visibilityCleanupCallback();
 
   /*!
    * ROS service callback function to trigger the fusion of the entire
@@ -192,6 +192,11 @@ class ElevationMapping {
 
  private:
   /*!
+   * Declares the ROS parameters.
+   */ 
+  void declareParameters();
+  
+  /*!
    * Reads and verifies the ROS parameters.
    * @param reload if enabled disables any geometric resize while reading parameters.
    * Reloading geometry is not supported.
@@ -224,12 +229,12 @@ class ElevationMapping {
   /*!
    * Separate thread for all fusion service calls.
    */
-  void runFusionServiceThread();
+  //void runFusionServiceThread();
 
   /*!
    * Separate thread for visibility cleanup.
    */
-  void visibilityCleanupThread();
+  //void visibilityCleanupThread();
 
   /*!
    * Update the elevation map from the robot motion up to a certain time.
@@ -237,7 +242,7 @@ class ElevationMapping {
    * @param time    Time to which the map is updated to.
    * @return true if successful.
    */
-  bool updatePrediction(const ros::Time& time);
+  bool updatePrediction(const rclcpp::Time& time);
 
   /*!
    * Updates the location of the map to follow the tracking point. Takes care
@@ -267,33 +272,30 @@ class ElevationMapping {
    */
   bool isFusingEnabled();
 
-  //! ROS nodehandle.
-  ros::NodeHandle nodeHandle_;
-
  protected:
   //! Input sources.
   InputSourceManager inputSources_;
   //! ROS subscribers.
-  ros::Subscriber pointCloudSubscriber_;  //!< Deprecated, use input_source instead.
+  rclcpp::Subscription<sensor_msgs::PointCloud2>::SharedPtr pointCloudSubscriber_;  //!< Deprecated, use input_source instead.
   message_filters::Subscriber<geometry_msgs::PoseWithCovarianceStamped> robotPoseSubscriber_;
 
   //! ROS service servers.
-  ros::ServiceServer fusionTriggerService_;
-  ros::ServiceServer fusedSubmapService_;
-  ros::ServiceServer rawSubmapService_;
-  ros::ServiceServer enableUpdatesService_;
-  ros::ServiceServer disableUpdatesService_;
-  ros::ServiceServer clearMapService_;
-  ros::ServiceServer maskedReplaceService_;
-  ros::ServiceServer saveMapService_;
-  ros::ServiceServer loadMapService_;
-  ros::ServiceServer reloadParametersService_;
+  rclcpp::Service<std_srvs::srv::Empty>::SharedPtr fusionTriggerService_;
+  rclcpp::Service<grid_map_msgs::GetGridMap>::SharedPtr fusedSubmapService_;
+  rclcpp::Service<grid_map_msgs::GetGridMap>::SharedPtr rawSubmapService_;
+  rclcpp::Service<std_srvs::srv::Empty>::SharedPtr enableUpdatesService_;
+  rclcpp::Service<std_srvs::srv::Empty>::SharedPtr disableUpdatesService_;
+  rclcpp::Service<std_srvs::srv::Empty>::SharedPtr clearMapService_;
+  rclcpp::Service<grid_map_msgs::SetGridMap>::SharedPtr maskedReplaceService_;
+  rclcpp::Service<grid_map_msgs::ProcessFile>::SharedPtr saveMapService_;
+  rclcpp::Service<grid_map_msgs::ProcessFile>::SharedPtr loadMapService_;
+  rclcpp::Service<std_srvs::Trigger>::SharedPtr reloadParametersService_;
 
   //! Callback thread for the fusion services.
-  boost::thread fusionServiceThread_;
+  //boost::thread fusionServiceThread_;
 
   //! Callback queue for fusion service thread.
-  ros::CallbackQueue fusionServiceQueue_;
+  //ros::CallbackQueue fusionServiceQueue_;
 
   //! Cache for the robot pose messages.
   message_filters::Cache<geometry_msgs::PoseWithCovarianceStamped> robotPoseCache_;
@@ -323,20 +325,20 @@ class ElevationMapping {
     bool updatesEnabled_{true};
 
     //! Maximum time that the map will not be updated.
-    ros::Duration maxNoUpdateDuration_;
+    rclcpp::Duration maxNoUpdateDuration_;
 
     //! Time tolerance for updating the map with data before the last update.
     //! This is useful when having multiple sensors adding data to the map.
-    ros::Duration timeTolerance_;
+    rclcpp::Duration timeTolerance_;
 
     //! Duration for the publishing the fusing map.
-    ros::Duration fusedMapPublishTimerDuration_;
+    rclcpp::Duration fusedMapPublishTimerDuration_;
 
     //! If map is fused after every change for debugging/analysis purposes.
     bool isContinuouslyFusing_{false};
 
     //! Duration for the raytracing cleanup timer.
-    ros::Duration visibilityCleanupTimerDuration_;
+    rclcpp::Duration visibilityCleanupTimerDuration_;
 
     //! Name of the mask layer used in the masked replace service
     std::string maskedReplaceServiceMaskLayerName_;
@@ -374,22 +376,22 @@ class ElevationMapping {
   RobotMotionMapUpdater robotMotionMapUpdater_;
 
   //! Timer for the robot motion update.
-  ros::Timer mapUpdateTimer_;
+  rclcpp::Timer mapUpdateTimer_;
 
   //! Time of the last point cloud update.
-  ros::Time lastPointCloudUpdateTime_;
+  rclcpp::Time lastPointCloudUpdateTime_;
 
   //! Timer for publishing the fused map.
-  ros::Timer fusedMapPublishTimer_;
+  rclcpp::Timer fusedMapPublishTimer_;
 
   //! Timer for the raytracing cleanup.
-  ros::Timer visibilityCleanupTimer_;
+  rclcpp::Timer visibilityCleanupTimer_;
 
   //! Callback queue for raytracing cleanup thread.
-  ros::CallbackQueue visibilityCleanupQueue_;
+  //ros::CallbackQueue visibilityCleanupQueue_;
 
   //! Callback thread for raytracing cleanup.
-  boost::thread visibilityCleanupThread_;
+  //boost::thread visibilityCleanupThread_;
 
   //! Becomes true when corresponding poses and point clouds can be found
   bool receivedFirstMatchingPointcloudAndPose_;

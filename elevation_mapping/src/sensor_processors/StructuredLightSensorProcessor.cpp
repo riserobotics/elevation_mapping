@@ -23,9 +23,18 @@ namespace elevation_mapping {
  * C. V., Izadi, S., & Lovell, D., Modeling Kinect Sensor Noise for Improved 3D Reconstruction and Tracking, 2012.
  */
 
-StructuredLightSensorProcessor::StructuredLightSensorProcessor(ros::NodeHandle& nodeHandle,
+StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node& node,
                                                                const SensorProcessorBase::GeneralParameters& generalParameters)
-    : SensorProcessorBase(nodeHandle, generalParameters) {}
+  : SensorProcessorBase(node, generalParameters) {
+    node->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_a", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_b", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_c", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_d", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_e", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
+    node->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    node->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+  }
 
 StructuredLightSensorProcessor::~StructuredLightSensorProcessor() = default;
 
@@ -33,15 +42,14 @@ bool StructuredLightSensorProcessor::readParameters() {
   SensorProcessorBase::readParameters();
   auto [parameters, parameterGuard]{parameters_.getDataToWrite()};
   nodeHandle_.param("sensor_processor/normal_factor_a", parameters.sensorParameters_["normal_factor_a"], 0.0);
-  nodeHandle_.param("sensor_processor/normal_factor_b", parameters.sensorParameters_["normal_factor_b"], 0.0);
-  nodeHandle_.param("sensor_processor/normal_factor_c", parameters.sensorParameters_["normal_factor_c"], 0.0);
-  nodeHandle_.param("sensor_processor/normal_factor_d", parameters.sensorParameters_["normal_factor_d"], 0.0);
-  nodeHandle_.param("sensor_processor/normal_factor_e", parameters.sensorParameters_["normal_factor_e"], 0.0);
-  nodeHandle_.param("sensor_processor/lateral_factor", parameters.sensorParameters_["lateral_factor"], 0.0);
-  nodeHandle_.param("sensor_processor/cutoff_min_depth", parameters.sensorParameters_["cutoff_min_depth"],
-                    std::numeric_limits<double>::min());
-  nodeHandle_.param("sensor_processor/cutoff_max_depth", parameters.sensorParameters_["cutoff_max_depth"],
-                    std::numeric_limits<double>::max());
+  node_->get_parameter(input_name_ + "sensor_processor/normal_factor_a", parameters.sensorParameters_["normal_factor_a"]);
+  node_->get_parameter(input_name_ + "sensor_processor/normal_factor_b", parameters.sensorParameters_["normal_factor_b"]);
+  node_->get_parameter(input_name_ + "sensor_processor/normal_factor_c", parameters.sensorParameters_["normal_factor_c"]);
+  node_->get_parameter(input_name_ + "sensor_processor/normal_factor_d", parameters.sensorParameters_["normal_factor_d"]);
+  node_->get_parameter(input_name_ + "sensor_processor/normal_factor_e", parameters.sensorParameters_["normal_factor_e"]);
+  node_->get_parameter(input_name_ + "sensor_processor/lateral_factor", parameters.sensorParameters_["lateral_factor"]);
+  node_->get_parameter(input_name_ + "sensor_processor/cutoff_min_depth", parameters.sensorParameters_["cutoff_min_depth"]);
+  node_->get_parameter(input_name_ + "sensor_processor/cutoff_max_depth", parameters.sensorParameters_["cutoff_max_depth"]);
   return true;
 }
 
