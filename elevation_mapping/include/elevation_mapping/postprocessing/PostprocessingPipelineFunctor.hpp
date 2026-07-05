@@ -11,6 +11,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <filters/filter_chain.hpp>
 #include <grid_map_core/GridMap.hpp>
+#include <grid_map_msgs/msg/grid_map.hpp>
 
 // Elevation Mapping
 #include "elevation_mapping/ThreadSafeDataWrapper.hpp"
@@ -36,9 +37,9 @@ class PostprocessingPipelineFunctor {
 
   /**
    * @brief Explicit Constructor.
-   * @param nodeHandle The node handle to read parameters from and to publish output data.
+   * @param node The node handle to read parameters from and to publish output data.
    */
-  explicit PostprocessingPipelineFunctor(rclcpp::Node& node);
+  explicit PostprocessingPipelineFunctor(rclcpp::Node* node);
 
   /**
    * @brief Destructor.
@@ -73,10 +74,10 @@ class PostprocessingPipelineFunctor {
   void readParameters();
 
   //! ROS nodehandle.
-  rclcpp::Node& node_;
+  rclcpp::Node* node_;
 
   //! Grid map publisher.
-  rclcpp::Publisher<grid_map_msgs::GridMap>::SharedPtr publisher_;
+  rclcpp::Publisher<grid_map_msgs::msg::GridMap>::SharedPtr publisher_;
 
   //! Filter chain.
   filters::FilterChain<grid_map::GridMap> filterChain_;

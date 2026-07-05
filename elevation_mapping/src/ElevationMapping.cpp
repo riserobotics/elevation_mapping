@@ -11,7 +11,7 @@
 #include <string>
 #include <cassert>
 
-#include <grid_map_msgs/GridMap.h>
+#include <grid_map_msgs/msg/grid_map.hpp>
 #include <pcl/PCLPointCloud2.h>
 #include <pcl/conversions.h>
 #include <pcl/filters/voxel_grid.h>
@@ -22,8 +22,6 @@
 #include <grid_map_ros/grid_map_ros.hpp>
 #include <kindr/Core>
 #include <kindr_ros/kindr_ros.hpp>
-
-#include "config/rise_configurations.hpp"
 
 #include "elevation_mapping/ElevationMap.hpp"
 #include "elevation_mapping/ElevationMapping.hpp"
@@ -37,21 +35,23 @@
 namespace elevation_mapping {
 
 ElevationMapping::ElevationMapping(const rclcpp::NodeOptions & options)
-    : Node("elevation_mapping", options)
-      inputSources_(this),
-      robotMotionMapUpdater_(this),
-      receivedFirstMatchingPointcloudAndPose_(false) {
+    : rclcpp::Node("elevation_mapping", options),
+    inputSources_(this),
+    robotMotionMapUpdater_(this),
+    map_(this),
+    receivedFirstMatchingPointcloudAndPose_(false),
+    tfBuffer_(this->get_clock()),
+    transformListener_(tfBuffer_) {
 #ifndef NDEBUG
   // Print a warning if built in debug.
   RCLCPP_WARN(this->get_logger(), 
     "CMake Build Type is 'Debug'. Change to 'Release' for better performance."
   );
 #endif
-
   RCLCPP_INFO(this->get_logger(), "Elevation mapping node started.");
-
+  
   declareParameters();
-  map_ = ElevationMap(this); // uses parameters, thus after declareParameters
+  map_.initialise(); // Initialisation is seperate from constructor as it uses ROS parameters
 
   readParameters();
   setupSubscribers();
@@ -71,7 +71,7 @@ void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_clo
     RCLCPP_WARN(this->get_logger(), "Parameter 'point_cloud_topic' is deprecated, please use 'input_sources' instead.");
   }
   if (!configuredInputSources && hasDeprecatedPointcloudTopic) {
-    pointCloudSubscriber_ = this_>create_subscription<sensor_msgs::PointCloud2>(
+    pointCloudSubscriber_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
         parameters.pointCloudTopic_, 1, [&](const auto& msg) { pointCloudCallback(msg, true, sensorProcessor_); });
   }
   if (configuredInputSources) {
@@ -79,7 +79,7 @@ void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_clo
   }
 
   if (!parameters.robotPoseTopic_.empty()) {
-    robotPoseSubscriber_.subscribe(this, parameters.robotPoseTopic_, 1);
+    robotPoseSubscriber_.subscribe(this, parameters.robotPoseTopic_, rclcpp::QoS(1).get_rmw_qos_profile());
     robotPoseCache_.connectInput(robotPoseSubscriber_);
     robotPoseCache_.setCacheSize(parameters.robotPoseCacheSize_);
   } else {
@@ -94,12 +94,12 @@ void ElevationMapping::setupServices() {
       [this](const std::shared_ptr<std_srvs::srv::Empty::Request> req, std::shared_ptr<std_srvs::srv::Empty::Response> res) {
           fuseEntireMapServiceCallback(req, res);});
 
-  fusedSubmapService_ = this->create_service<grid_map_msgs::GetGridMap>("get_submap",
-      [this](const std::shared_ptr<grid_map_msgs::GetGridMap::Request> req, std::shared_ptr<grid_map_msgs::GetGridMap::Response> res) {
+  fusedSubmapService_ = this->create_service<grid_map_msgs::srv::GetGridMap>("get_submap",
+      [this](const std::shared_ptr<grid_map_msgs::srv::GetGridMap::Request> req, std::shared_ptr<grid_map_msgs::srv::GetGridMap::Response> res) {
           getFusedSubmapServiceCallback(req, res);});
 
-  rawSubmapService_ = this->create_service<grid_map_msgs::GetGridMap>("get_raw_submap",
-      [this](const std::shared_ptr<grid_map_msgs::GetGridMap::Request> req, std::shared_ptr<grid_map_msgs::GetGridMap::Response> res) {
+  rawSubmapService_ = this->create_service<grid_map_msgs::srv::GetGridMap>("get_raw_submap",
+      [this](const std::shared_ptr<grid_map_msgs::srv::GetGridMap::Request> req, std::shared_ptr<grid_map_msgs::srv::GetGridMap::Response> res) {
           getRawSubmapServiceCallback(req, res);});
 
   clearMapService_ = this->create_service<std_srvs::srv::Empty>("clear_map",
@@ -114,50 +114,50 @@ void ElevationMapping::setupServices() {
       [this](const std::shared_ptr<std_srvs::srv::Empty::Request> req, std::shared_ptr<std_srvs::srv::Empty::Response> res) {
           ElevationMapping::disableUpdatesServiceCallback(req, res);});
 
-  maskedReplaceService_ = this->create_service<grid_map_msgs::SetGridMap>("masked_replace",
-      [this](const std::shared_ptr<grid_map_msgs::SetGridMap::Request> req, std::shared_ptr<grid_map_msgs::SetGridMap::Response> res) {
+  maskedReplaceService_ = this->create_service<grid_map_msgs::srv::SetGridMap>("masked_replace",
+      [this](const std::shared_ptr<grid_map_msgs::srv::SetGridMap::Request> req, std::shared_ptr<grid_map_msgs::srv::SetGridMap::Response> res) {
           ElevationMapping::maskedReplaceServiceCallback(req, res);});
 
-  saveMapService_ = this->create_service<grid_map_msgs::ProcessFile>("save_map",
-      [this](const std::shared_ptr<grid_map_msgs::ProcessFile::Request> req, std::shared_ptr<grid_map_msgs::ProcessFile::Response> res) {
+  saveMapService_ = this->create_service<grid_map_msgs::srv::ProcessFile>("save_map",
+      [this](const std::shared_ptr<grid_map_msgs::srv::ProcessFile::Request> req, std::shared_ptr<grid_map_msgs::srv::ProcessFile::Response> res) {
           ElevationMapping::saveMapServiceCallback(req, res);});
 
-  loadMapService_ = this->create_service<grid_map_msgs::ProcessFile>("load_map",
-      [this](const std::shared_ptr<grid_map_msgs::ProcessFile::Request> req, std::shared_ptr<grid_map_msgs::ProcessFile::Response> res) {
+  loadMapService_ = this->create_service<grid_map_msgs::srv::ProcessFile>("load_map",
+      [this](const std::shared_ptr<grid_map_msgs::srv::ProcessFile::Request> req, std::shared_ptr<grid_map_msgs::srv::ProcessFile::Response> res) {
           ElevationMapping::loadMapServiceCallback(req, res);});
 
-  reloadParametersService_ = this->create_service<std_srvs::Trigger>("reload_parameters",
-      [this](const std::shared_ptr<std_srvs::Trigger::Request> req, std::shared_ptr<std_srvs::Trigger::Response> res) {
+  reloadParametersService_ = this->create_service<std_srvs::srv::Trigger>("reload_parameters",
+      [this](const std::shared_ptr<std_srvs::srv::Trigger::Request> req, std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
           ElevationMapping::reloadParametersServiceCallback(req, res);});
 }
 
 void ElevationMapping::setupTimers() {
   const Parameters parameters{parameters_.getData()};
   ElevationMap::Parameters mapParameters{map_.parameters_.getData()};
-  mapUpdateTimer_ = this->create_wall_timer(parameters.maxNoUpdateDuration_, [this]() {
-      mapUpdateTimer_.cancel(); // Stop future periodic executions (one-shot timer)
+  mapUpdateTimer_ = this->create_wall_timer(parameters.maxNoUpdateDuration_.to_chrono<std::chrono::nanoseconds>(), [this]() {
+      mapUpdateTimer_->cancel(); // Stop future periodic executions (one-shot timer)
       this->mapUpdateTimerCallback();
       });
-  mapUpdateTimer_.cancel(); // No autostart, only via start function call
+  mapUpdateTimer_->cancel(); // No autostart, only via start function call
 
-  if (!parameters.fusedMapPublishTimerDuration_.isZero()) {
+  if (!(parameters.fusedMapPublishTimerDuration_ > rclcpp::Duration::from_seconds(0.0))) {
     //ros::TimerOptions timerOptions = ros::TimerOptions(
     //    parameters.fusedMapPublishTimerDuration_, [this](auto&& PH1) { publishFusedMapCallback(PH1); }, &fusionServiceQueue_, false, false);
     //fusedMapPublishTimer_ = nodeHandle_.createTimer(timerOptions);
-    fusedMapPublishTimer_ = this->create_wall_timer(parameters_.fusedMapPublishTimerDuration, [this]() {
+    fusedMapPublishTimer_ = this->create_wall_timer(parameters.fusedMapPublishTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this]() {
         publishFusedMapCallback();});
-    fused_map_publish_timer_->cancel();   // No autostart, only via start function call
+    fusedMapPublishTimer_->cancel();   // No autostart, only via start function call
   }
 
   // Multi-threading for visibility cleanup. Visibility clean-up does not help when continuous clean-up is enabled.
-  if (mapParameters.enableVisibilityCleanup_ && !parameters.visibilityCleanupTimerDuration_.isZero() &&
+  if (mapParameters.enableVisibilityCleanup_ && !(parameters.visibilityCleanupTimerDuration_ > rclcpp::Duration::from_seconds(0.0)) &&
       !mapParameters.enableContinuousCleanup_) {
     //ros::TimerOptions timerOptions = ros::TimerOptions(
     //    parameters.visibilityCleanupTimerDuration_, [this](auto&& PH1) { visibilityCleanupCallback(PH1); }, &visibilityCleanupQueue_, false,
     //    false);
     //visibilityCleanupTimer_ = nodeHandle_.createTimer(timerOptions);
     visibilityCleanupGroup_ = this->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
-    visibilityCleanupTimer_ = this->create_wall_timer(parameters_.visibilityCleanupTimerDuration, [this](){
+    visibilityCleanupTimer_ = this->create_wall_timer(parameters.visibilityCleanupTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this](){
         visibilityCleanupCallback();},
         visibilityCleanupGroup_);
     visibilityCleanupTimer_->cancel();  // No autostart
@@ -196,24 +196,24 @@ void ElevationMapping::setupTimers() {
 }*/
 
 void ElevationMapping::declareParameters() {
-  this->declare_parameter<std::string>('point_cloud_topic', std::string('/points'));
-  this->declare_parameter<std::string>('robot_pose_with_covariance_topic', std::string('/pose'));
-  this->declare_parameter<std::string>('track_point_frame_id', std::string('/robot'));
-  this->declare_parameter<double>('track_point_x', 0.0);
-  this->declare_parameter<double>('track_point_y', 0.0);
-  this->declare_parameter<double>('track_point_z', 0.0);
-  this->declare_parameter<int64_t>('robot_pose_cache_size', 200);
-  this->declare_parameter<double>('min_update_rate', 2.0);
-  this->declare_parameter<double>('time_tolerance', 0.0);
-  this->declare_parameter<double>('fused_publishing_rate', 1.0);
-  this->declare_parameter<double>('visibility_cleanup_rate', 1.0);
+  this->declare_parameter<std::string>("point_cloud_topic", std::string("/points"));
+  this->declare_parameter<std::string>("robot_pose_with_covariance_topic", std::string("/pose"));
+  this->declare_parameter<std::string>("track_point_frame_id", std::string("/robot"));
+  this->declare_parameter<double>("track_point_x", 0.0);
+  this->declare_parameter<double>("track_point_y", 0.0);
+  this->declare_parameter<double>("track_point_z", 0.0);
+  this->declare_parameter<int64_t>("robot_pose_cache_size", 200);
+  this->declare_parameter<double>("min_update_rate", 2.0);
+  this->declare_parameter<double>("time_tolerance", 0.0);
+  this->declare_parameter<double>("fused_publishing_rate", 1.0);
+  this->declare_parameter<double>("visibility_cleanup_rate", 1.0);
 
-  this->declare_parameter<std::string>('map_frame_id', std::string('/map'));
-  this->declare_parameter<double>('length_in_x', 1.5);
-  this->declare_parameter<double>('length_in_y', 1.5);
-  this->declare_parameter<double>('position_x', 0.0);
-  this->declare_parameter<double>('position_y', 0.0);
-  this->declare_parameter<double>('resolution', 0.1);
+  this->declare_parameter<std::string>("map_frame_id", std::string("/map"));
+  this->declare_parameter<double>("length_in_x", 1.5);
+  this->declare_parameter<double>("length_in_y", 1.5);
+  this->declare_parameter<double>("position_x", 0.0);
+  this->declare_parameter<double>("position_y", 0.0);
+  this->declare_parameter<double>("resolution", 0.1);
 
   this->declare_parameter<double>("min_variance", pow(0.003, 2));
   this->declare_parameter<double>("max_variance", pow(0.03, 2));
@@ -239,7 +239,7 @@ void ElevationMapping::declareParameters() {
   // Deprecated, use input_sources instead
   //this->declare_parameter<std::string>("sensor_processor/type", std::string("structured_light"));
 
-  this->declare_parameter<std::String>("robot_base_frame_id", std::string("/robot"));
+  this->declare_parameter<std::string>("robot_base_frame_id", std::string("/robot"));
 
   this->declare_parameter<int64_t>("postprocessor_num_threads", 1);
 }
@@ -266,11 +266,11 @@ bool ElevationMapping::readParameters(bool reload) {
   double minUpdateRate = this->get_parameter("min_update_rate").as_double();
   if (minUpdateRate == 0.0) {
     parameters.maxNoUpdateDuration_ = rclcpp::Duration::from_seconds(0.0);
-    RCLCPP_WARN(this->get_logger(), "Rate for publishing the map is zero.")
+    RCLCPP_WARN(this->get_logger(), "Rate for publishing the map is zero.");
   } else {
     parameters.maxNoUpdateDuration_ = rclcpp::Duration::from_seconds(1.0 / minUpdateRate);
   }
-  assert(!parameters.maxNoUpdateDuration_.isZero());
+  assert(!(parameters.maxNoUpdateDuration_ > rclcpp::Duration::from_seconds(0.0)));
   
   double timeTolerance = this->get_parameter("time_tolerance").as_double();
   parameters.timeTolerance_ = rclcpp::Duration::from_seconds(timeTolerance);
@@ -289,10 +289,10 @@ bool ElevationMapping::readParameters(bool reload) {
     parameters.fusedMapPublishTimerDuration_ = rclcpp::Duration::from_seconds(1.0 / fusedMapPublishingRate);
   }
 
-  double visibilityCleanupRate = this->get_parameter("vibility_cleanup_rate").as_double();
+  double visibilityCleanupRate = this->get_parameter("visibility_cleanup_rate").as_double();
   if (visibilityCleanupRate == 0.0) {
     parameters.visibilityCleanupTimerDuration_ = rclcpp::Duration::from_seconds(0.0);
-    RCLCPP_WARN(this->get_logger(), "Rate for visibility cleanup is zero and therefore disabled.")
+    RCLCPP_WARN(this->get_logger(), "Rate for visibility cleanup is zero and therefore disabled.");
   } else {
     parameters.visibilityCleanupTimerDuration_ = rclcpp::Duration::from_seconds(1.0 / visibilityCleanupRate);
     mapParameters.visibilityCleanupDuration_ = 1.0 / visibilityCleanupRate;
@@ -338,7 +338,7 @@ bool ElevationMapping::readParameters(bool reload) {
   this->get_parameter("target_frame_init_submap", parameters.targetFrameInitSubmap_);
   
   // SensorProcessor parameters. Deprecated, use the sensorProcessor from within input sources instead!
-  this->get_parameter("sensor_processor/type", std::string sensorType);
+  std::string sensorType = this->get_parameter("sensor_processor/type").as_string();
 
   SensorProcessorBase::GeneralParameters generalSensorProcessorConfig{this->get_parameter("robot_base_frame_id").as_string(), parameters.mapFrameId_};
   
@@ -368,9 +368,9 @@ bool ElevationMapping::initialize() {
   //fusionServiceThread_ = boost::thread(&ElevationMapping::runFusionServiceThread, this);
   //ros::Duration(1.0).sleep();  // Need this to get the TF caches fill up.
   resetMapUpdateTimer();
-  fusedMapPublishTimer_.start();
+  fusedMapPublishTimer_->reset();
   //visibilityCleanupThread_ = boost::thread([this] { visibilityCleanupThread(); });
-  visibilityCleanupTimer_.start();
+  visibilityCleanupTimer_->reset();
   initializeElevationMap();
   return true;
 }
@@ -397,12 +397,12 @@ bool ElevationMapping::initialize() {
   }
 }*/
 
-void ElevationMapping::pointCloudCallback(const sensor_msgs::PointCloud2ConstPtr& pointCloudMsg, bool publishPointCloud,
+void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSharedPtr pointCloudMsg, bool publishPointCloud,
                                           const SensorProcessorBase::Ptr& sensorProcessor_) {
   const Parameters parameters{parameters_.getData()};
   RCLCPP_DEBUG(this->get_logger(), "Processing data from: %s", pointCloudMsg->header.frame_id.c_str());
   if (!parameters.updatesEnabled_) {
-    RCLCPP_WARN_THROTTLE(this->get_logger(), 10, "Updating of elevation map is disabled. (Warning message is throttled, 10s.)");
+    RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 10000, "Updating of elevation map is disabled. (Warning message is throttled, 10s.)");
     if (publishPointCloud) {
       map_.setTimestamp(this->now());
       map_.postprocessAndPublishRawElevationMap();
@@ -412,11 +412,11 @@ void ElevationMapping::pointCloudCallback(const sensor_msgs::PointCloud2ConstPtr
 
   // Check if point cloud has corresponding robot pose at the beginning
   if (!receivedFirstMatchingPointcloudAndPose_) {
-    const double oldestPoseTime = robotPoseCache_.getOldestTime().seconds();
-    const double currentPointCloudTime = pointCloudMsg->header.stamp.seconds();
+    const double oldestPoseTime = robotPoseCache_.getOldestTime().sec;
+    const double currentPointCloudTime = pointCloudMsg->header.stamp.sec;
 
     if (currentPointCloudTime < oldestPoseTime) {
-      RCLCPP_WARN_THROTTLE(this->get_logger(), 5, "No corresponding point cloud and pose are found. Waiting for first match. (Warning message is throttled, 5s.)");
+      RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "No corresponding point cloud and pose are found. Waiting for first match. (Warning message is throttled, 5s.)");
       return;
     } else {
       RCLCPP_INFO(this->get_logger(), "First corresponding point cloud and pose found, elevation mapping started. ");
@@ -441,7 +441,7 @@ void ElevationMapping::pointCloudCallback(const sensor_msgs::PointCloud2ConstPtr
   Eigen::Matrix<double, 6, 6> robotPoseCovariance;
   robotPoseCovariance.setZero();
   if (!parameters.ignoreRobotMotionUpdates_) {
-    boost::shared_ptr<geometry_msgs::PoseWithCovarianceStamped const> poseMessage =
+    boost::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage =
         robotPoseCache_.getElemBeforeTime(lastPointCloudUpdateTime_);
     if (!poseMessage) {
       // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
@@ -462,10 +462,10 @@ void ElevationMapping::pointCloudCallback(const sensor_msgs::PointCloud2ConstPtr
   if (!sensorProcessor_->process(pointCloud, robotPoseCovariance, pointCloudProcessed, measurementVariances,
                                  pointCloudMsg->header.frame_id)) {
     if (!sensorProcessor_->isTfAvailableInBuffer()) {
-      RCLCPP_INFO_THROTTLE(this->get_logger(), 10, "Waiting for tf transformation to be available. (Message is throttled, 10s.)");
+      RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 10000, "Waiting for tf transformation to be available. (Message is throttled, 10s.)");
       return;
     }
-    RCLCPP_ERROR_THROTTLE(this->get_logger(), 10, "Point cloud could not be processed. (Throttled 10s)");
+    RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 10000, "Point cloud could not be processed. (Throttled 10s)");
     resetMapUpdateTimer();
     return;
   }
@@ -513,7 +513,7 @@ void ElevationMapping::pointCloudCallback(const sensor_msgs::PointCloud2ConstPtr
 void ElevationMapping::mapUpdateTimerCallback() {
   const Parameters parameters{parameters_.getData()};
   if (!parameters.updatesEnabled_) {
-    RCLCPP_WARN_THROTTLE(this->get_logger(), 10, "Updating of elevation map is disabled. (Warning message is throttled, 10s.)");
+    RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 10000, "Updating of elevation map is disabled. (Warning message is throttled, 10s.)");
     map_.setTimestamp(this->now());
     map_.postprocessAndPublishRawElevationMap();
     return;
@@ -524,7 +524,7 @@ void ElevationMapping::mapUpdateTimerCallback() {
       parameters.maxNoUpdateDuration_) {  // there were updates from sensordata, no need to force an update.
     return;
   }
-  RCLCPP_WARN_THROTTLE(this->get_logger(), 5, "Elevation map is updated without data from the sensor. (Warning message is throttled, 5s.)");
+  RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Elevation map is updated without data from the sensor. (Warning message is throttled, 5s.)");
 
   boost::recursive_mutex::scoped_lock scopedLock(map_.getRawDataMutex());
 
@@ -563,7 +563,7 @@ void ElevationMapping::visibilityCleanupCallback() {
   map_.visibilityCleanup(rclcpp::Time(lastPointCloudUpdateTime_));
 }
 
-bool ElevationMapping::fuseEntireMapServiceCallback(std_srvs::Empty::Request& /*unused*/, std_srvs::Empty::Response& /*unused*/) {
+bool ElevationMapping::fuseEntireMapServiceCallback(std::shared_ptr<std_srvs::srv::Empty::Request> /*unused*/, std::shared_ptr<std_srvs::srv::Empty::Response> /*unused*/) {
   boost::recursive_mutex::scoped_lock scopedLock(map_.getFusedDataMutex());
   map_.fuseAll();
   map_.publishFusedElevationMap();
@@ -593,7 +593,7 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
   }
 
   // Get robot pose at requested time.
-  boost::shared_ptr<geometry_msgs::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
+  boost::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
   if (!poseMessage) {
     // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
     if (robotPoseCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
@@ -621,15 +621,15 @@ bool ElevationMapping::updateMapLocation() {
   const Parameters parameters{parameters_.getData()};
   RCLCPP_DEBUG(this->get_logger(), "Elevation map is checked for relocalization.");
 
-  geometry_msgs::PointStamped trackPoint;
+  geometry_msgs::msg::PointStamped trackPoint;
   trackPoint.header.frame_id = parameters.trackPointFrameId_;
   trackPoint.header.stamp = rclcpp::Time(0);
   kindr_ros::convertToRosGeometryMsg(parameters.trackPoint_, trackPoint.point);
-  geometry_msgs::PointStamped trackPointTransformed;
+  geometry_msgs::msg::PointStamped trackPointTransformed;
 
   try {
     transformListener_.transformPoint(map_.getFrameId(), trackPoint, trackPointTransformed);
-  } catch (tf::TransformException& ex) {
+  } catch (tf2::TransformException& ex) {
     RCLCPP_ERROR(this->get_logger(), "%s", ex.what());
     return false;
   }
@@ -641,10 +641,10 @@ bool ElevationMapping::updateMapLocation() {
   return true;
 }
 
-bool ElevationMapping::getFusedSubmapServiceCallback(grid_map_msgs::GetGridMap::Request& request,
-                                                     grid_map_msgs::GetGridMap::Response& response) {
-  grid_map::Position requestedSubmapPosition(request.position_x, request.position_y);
-  grid_map::Length requestedSubmapLength(request.length_x, request.length_y);
+bool ElevationMapping::getFusedSubmapServiceCallback(std::shared_ptr<grid_map_msgs::srv::GetGridMap::Request> request,
+                                                     std::shared_ptr<grid_map_msgs::srv::GetGridMap::Response> response) {
+  grid_map::Position requestedSubmapPosition(request->position_x, request->position_y);
+  grid_map::Length requestedSubmapLength(request->length_x, request->length_y);
   RCLCPP_DEBUG(this->get_logger(), "Elevation submap request: Position x=%f, y=%f, Length x=%f, y=%f.", requestedSubmapPosition.x(), requestedSubmapPosition.y(),
             requestedSubmapLength(0), requestedSubmapLength(1));
   boost::recursive_mutex::scoped_lock scopedLock(map_.getFusedDataMutex());
@@ -655,24 +655,24 @@ bool ElevationMapping::getFusedSubmapServiceCallback(grid_map_msgs::GetGridMap::
   grid_map::GridMap subMap = map_.getFusedGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, index, isSuccess);
   scopedLock.unlock();
 
-  if (request.layers.empty()) {
-    grid_map::GridMapRosConverter::toMessage(subMap, response.map);
+  if (request->layers.empty()) {
+    response->map = *grid_map::GridMapRosConverter::toMessage(subMap);
   } else {
     std::vector<std::string> layers;
-    for (const std::string& layer : request.layers) {
+    for (const std::string& layer : request->layers) {
       layers.push_back(layer);
     }
-    grid_map::GridMapRosConverter::toMessage(subMap, layers, response.map);
+    response->map = *grid_map::GridMapRosConverter::toMessage(subMap);
   }
 
-  RCLCPP_DEBUG("Elevation submap responded with timestamp %f.", map_.getTimeOfLastFusion().seconds());
+  RCLCPP_DEBUG(this->get_logger(), "Elevation submap responded with timestamp %f.", map_.getTimeOfLastFusion().seconds());
   return isSuccess;
 }
 
-bool ElevationMapping::getRawSubmapServiceCallback(grid_map_msgs::GetGridMap::Request& request,
-                                                   grid_map_msgs::GetGridMap::Response& response) {
-  grid_map::Position requestedSubmapPosition(request.position_x, request.position_y);
-  grid_map::Length requestedSubmapLength(request.length_x, request.length_y);
+bool ElevationMapping::getRawSubmapServiceCallback(std::shared_ptr<grid_map_msgs::srv::GetGridMap::Request> request,
+                                                   std::shared_ptr<grid_map_msgs::srv::GetGridMap::Response> response) {
+  grid_map::Position requestedSubmapPosition(request->position_x, request->position_y);
+  grid_map::Length requestedSubmapLength(request->length_x, request->length_y);
   RCLCPP_DEBUG(this->get_logger(), "Elevation raw submap request: Position x=%f, y=%f, Length x=%f, y=%f.", requestedSubmapPosition.x(),
             requestedSubmapPosition.y(), requestedSubmapLength(0), requestedSubmapLength(1));
   boost::recursive_mutex::scoped_lock scopedLock(map_.getRawDataMutex());
@@ -682,26 +682,26 @@ bool ElevationMapping::getRawSubmapServiceCallback(grid_map_msgs::GetGridMap::Re
   grid_map::GridMap subMap = map_.getRawGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, index, isSuccess);
   scopedLock.unlock();
 
-  if (request.layers.empty()) {
-    grid_map::GridMapRosConverter::toMessage(subMap, response.map);
+  if (request->layers.empty()) {
+    response->map = *grid_map::GridMapRosConverter::toMessage(subMap);
   } else {
     std::vector<std::string> layers;
-    for (const std::string& layer : request.layers) {
+    for (const std::string& layer : request->layers) {
       layers.push_back(layer);
     }
-    grid_map::GridMapRosConverter::toMessage(subMap, layers, response.map);
+    response->map = *grid_map::GridMapRosConverter::toMessage(subMap, layers);
   }
   return isSuccess;
 }
 
-bool ElevationMapping::disableUpdatesServiceCallback(std_srvs::Empty::Request& /*request*/, std_srvs::Empty::Response& /*response*/) {
+bool ElevationMapping::disableUpdatesServiceCallback(std::shared_ptr<std_srvs::srv::Empty::Request> /*request*/, std::shared_ptr<std_srvs::srv::Empty::Response> /*response*/) {
   RCLCPP_INFO(this->get_logger(), "Disabling updates.");
   auto [parameters, parameterGuard]{parameters_.getDataToWrite()};
   parameters.updatesEnabled_ = false;
   return true;
 }
 
-bool ElevationMapping::enableUpdatesServiceCallback(std_srvs::Empty::Request& /*request*/, std_srvs::Empty::Response& /*response*/) {
+bool ElevationMapping::enableUpdatesServiceCallback(std::shared_ptr<std_srvs::srv::Empty::Request> /*request*/, std::shared_ptr<std_srvs::srv::Empty::Response> /*response*/) {
   RCLCPP_INFO(this->get_logger(), "Enabling updates.");
   auto [parameters, parameterGuard]{parameters_.getDataToWrite()};
   parameters.updatesEnabled_ = true;
@@ -713,25 +713,27 @@ bool ElevationMapping::initializeElevationMap() {
   if (parameters.initializeElevationMap_) {
     if (static_cast<elevation_mapping::InitializationMethods>(parameters.initializationMethod_) ==
         elevation_mapping::InitializationMethods::PlanarFloorInitializer) {
-      tf::StampedTransform transform;
 
       // Listen to transform between mapFrameId_ and targetFrameInitSubmap_ and use z value for initialization
       try {
-        transformListener_.waitForTransform(parameters.mapFrameId_, parameters.targetFrameInitSubmap_, rclcpp::Time(0), rclcpp::Duration::from_seconds(5.0));
-        transformListener_.lookupTransform(parameters.mapFrameId_, parameters.targetFrameInitSubmap_, rclcpp::Time(0), transform);
-        RCLCPP_DEBUG_STREAM(this->get_logger(), "Initializing with x: " << transform.getOrigin().x() << " y: " << transform.getOrigin().y()
-                                                 << " z: " << transform.getOrigin().z());
+        if (!tfBuffer_.canTransform(parameters.mapFrameId_, parameters.targetFrameInitSubmap_, tf2::TimePointZero, rclcpp::Duration::from_seconds(5.0))) {
+          RCLCPP_WARN(this->get_logger(), "Could not initialize elevation map with constant height. (This warning can be ignored if TF tree is not available.)");
+          return false;
+        }
+        geometry_msgs::msg::TransformStamped transform = tfBuffer_.lookupTransform( parameters.mapFrameId_, parameters.targetFrameInitSubmap_, tf2::TimePointZero);
+        const auto& translation = transform.transform.translation;
+        RCLCPP_DEBUG_STREAM(this->get_logger(), "Initializing with x: " << translation.x << " y: " << translation.y << " z: " << translation.z);
 
-        const grid_map::Position positionRobot(transform.getOrigin().x(), transform.getOrigin().y());
+        const grid_map::Position positionRobot(translation.x, translation.y);
 
         // Move map before we apply the height values. This prevents unwanted behavior from intermediate move() calls in
         // updateMapLocation().
         map_.move(positionRobot);
 
-        map_.setRawSubmapHeight(positionRobot, transform.getOrigin().z() + parameters.initSubmapHeightOffset_,
+        map_.setRawSubmapHeight(positionRobot, translation.z + parameters.initSubmapHeightOffset_,
                                 parameters.initSubmapVariance_, parameters.lengthInXInitSubmap_, parameters.lengthInYInitSubmap_);
         return true;
-      } catch (tf::TransformException& ex) {
+      } catch (tf2::TransformException& ex) {
         RCLCPP_DEBUG(this->get_logger(), "%s", ex.what());
         RCLCPP_WARN(this->get_logger(), "Could not initialize elevation map with constant height. (This warning can be ignored if TF tree is not available.)");
         return false;
@@ -741,7 +743,7 @@ bool ElevationMapping::initializeElevationMap() {
   return true;
 }
 
-bool ElevationMapping::clearMapServiceCallback(std_srvs::Empty::Request& /*request*/, std_srvs::Empty::Response& /*response*/) {
+bool ElevationMapping::clearMapServiceCallback(std::shared_ptr<std_srvs::srv::Empty::Request> /*request*/, std::shared_ptr<std_srvs::srv::Empty::Response> /*response*/) {
   RCLCPP_INFO(this->get_logger(), "Clearing map...");
   bool success = map_.clear();
   success &= initializeElevationMap();
@@ -750,12 +752,12 @@ bool ElevationMapping::clearMapServiceCallback(std_srvs::Empty::Request& /*reque
   return success;
 }
 
-bool ElevationMapping::maskedReplaceServiceCallback(grid_map_msgs::SetGridMap::Request& request,
-                                                    grid_map_msgs::SetGridMap::Response& /*response*/) {
+bool ElevationMapping::maskedReplaceServiceCallback(std::shared_ptr<grid_map_msgs::srv::SetGridMap::Request> request,
+                                                    std::shared_ptr<grid_map_msgs::srv::SetGridMap::Response> /*response*/) {
   const Parameters parameters{parameters_.getData()};
   RCLCPP_INFO(this->get_logger(), "Masked replacing of map.");
   grid_map::GridMap sourceMap;
-  grid_map::GridMapRosConverter::fromMessage(request.map, sourceMap);
+  grid_map::GridMapRosConverter::fromMessage(request->map, sourceMap);
 
   // Use the supplied mask or do not use a mask
   grid_map::Matrix mask;
@@ -803,58 +805,58 @@ bool ElevationMapping::maskedReplaceServiceCallback(grid_map_msgs::SetGridMap::R
   return true;
 }
 
-bool ElevationMapping::saveMapServiceCallback(grid_map_msgs::ProcessFile::Request& request,
-                                              grid_map_msgs::ProcessFile::Response& response) {
+bool ElevationMapping::saveMapServiceCallback(std::shared_ptr<grid_map_msgs::srv::ProcessFile::Request> request,
+                                              std::shared_ptr<grid_map_msgs::srv::ProcessFile::Response> response) {
   RCLCPP_INFO(this->get_logger(), "Saving map to file.");
   boost::recursive_mutex::scoped_lock scopedLock(map_.getFusedDataMutex());
   map_.fuseAll();
-  std::string topic = nodeHandle_.getNamespace() + "/elevation_map";
-  if (!request.topic_name.empty()) {
-    topic = nodeHandle_.getNamespace() + "/" + request.topic_name;
+  std::string topic = std::string(this->get_namespace()) + "/elevation_map";
+  if (!request->topic_name.empty()) {
+    topic = std::string(this->get_namespace()) + "/" + std::string(request->topic_name);
   }
-  response.success = static_cast<unsigned char>(grid_map::GridMapRosConverter::saveToBag(map_.getFusedGridMap(), request.file_path, topic));
-  response.success = static_cast<unsigned char>(
-      (grid_map::GridMapRosConverter::saveToBag(map_.getRawGridMap(), request.file_path + "_raw", topic + "_raw")) &&
-      static_cast<bool>(response.success));
-  return static_cast<bool>(response.success);
+  response->success = static_cast<unsigned char>(grid_map::GridMapRosConverter::saveToBag(map_.getFusedGridMap(), request->file_path, topic));
+  response->success = static_cast<unsigned char>(
+      (grid_map::GridMapRosConverter::saveToBag(map_.getRawGridMap(), request->file_path + "_raw", topic + "_raw")) &&
+      static_cast<bool>(response->success));
+  return static_cast<bool>(response->success);
 }
 
-bool ElevationMapping::loadMapServiceCallback(grid_map_msgs::ProcessFile::Request& request,
-                                              grid_map_msgs::ProcessFile::Response& response) {
+bool ElevationMapping::loadMapServiceCallback(std::shared_ptr<grid_map_msgs::srv::ProcessFile::Request> request,
+                                              std::shared_ptr<grid_map_msgs::srv::ProcessFile::Response> response) {
   RCLCPP_WARN(this->get_logger(), "Loading from bag file.");
   boost::recursive_mutex::scoped_lock scopedLockFused(map_.getFusedDataMutex());
   boost::recursive_mutex::scoped_lock scopedLockRaw(map_.getRawDataMutex());
 
-  std::string topic = nodeHandle_.getNamespace();
-  if (!request.topic_name.empty()) {
-    topic += "/" + request.topic_name;
+  std::string topic = std::string(this->get_namespace());
+  if (!request->topic_name.empty()) {
+    topic += "/" + std::string(request->topic_name);
   } else {
     topic += "/elevation_map";
   }
 
-  response.success =
-      static_cast<unsigned char>(grid_map::GridMapRosConverter::loadFromBag(request.file_path, topic, map_.getFusedGridMap()));
-  response.success = static_cast<unsigned char>(
-      grid_map::GridMapRosConverter::loadFromBag(request.file_path + "_raw", topic + "_raw", map_.getRawGridMap()) &&
-      static_cast<bool>(response.success));
+  response->success =
+      static_cast<unsigned char>(grid_map::GridMapRosConverter::loadFromBag(request->file_path, topic, map_.getFusedGridMap()));
+  response->success = static_cast<unsigned char>(
+      grid_map::GridMapRosConverter::loadFromBag(request->file_path + "_raw", topic + "_raw", map_.getRawGridMap()) &&
+      static_cast<bool>(response->success));
 
   // Update timestamp for visualization in ROS
   map_.setTimestamp(this->now());
   map_.postprocessAndPublishRawElevationMap();
-  return static_cast<bool>(response.success);
+  return static_cast<bool>(response->success);
 }
 
-bool ElevationMapping::reloadParametersServiceCallback(std_srvs::Trigger::Request& /*request*/, std_srvs::Trigger::Response& response) {
+bool ElevationMapping::reloadParametersServiceCallback(std::shared_ptr<std_srvs::srv::Trigger::Request> request, std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
   Parameters fallbackParameters{parameters_.getData()};
 
   const bool success{readParameters(true)};
-  response.success = success;
+  response->success = success;
 
   if (success) {
-    response.message = "Successfully reloaded parameters!";
+    response->message = "Successfully reloaded parameters!";
   } else {
     parameters_.setData(fallbackParameters);
-    response.message = "Reloading parameters failed, reverted parameters to previous state!";
+    response->message = "Reloading parameters failed, reverted parameters to previous state!";
   }
 
   return true;
@@ -862,17 +864,17 @@ bool ElevationMapping::reloadParametersServiceCallback(std_srvs::Trigger::Reques
 
 void ElevationMapping::resetMapUpdateTimer() {
   const Parameters parameters{parameters_.getData()};
-  mapUpdateTimer_.stop();
+  mapUpdateTimer_->cancel();
   rclcpp::Duration periodSinceLastUpdate = this->now() - map_.getTimeOfLastUpdate();
   if (periodSinceLastUpdate > parameters.maxNoUpdateDuration_) {
     periodSinceLastUpdate = rclcpp::Duration::from_seconds(0.0);
   }
-  mapUpdateTimer_.setPeriod(parameters.maxNoUpdateDuration_ - periodSinceLastUpdate);
-  mapUpdateTimer_.start();
+  mapUpdateTimer_->setPeriod(parameters.maxNoUpdateDuration_ - periodSinceLastUpdate);
+  mapUpdateTimer_->reset();
 }
 
 void ElevationMapping::stopMapUpdateTimer() {
-  mapUpdateTimer_.stop();
+  mapUpdateTimer_->cancel();
 }
 
 }  // namespace elevation_mapping

@@ -39,12 +39,17 @@ class ElevationMap {
   /*!
    * Constructor.
    */
-  explicit ElevationMap(rclcpp::Node node);
+  explicit ElevationMap(rclcpp::Node* node);
 
   /*!
    * Destructor.
    */
   virtual ~ElevationMap();
+
+  /*!
+   * Initialises the ElevationMap object. Uses ROS parameters and thus is seperate from the constructor.
+   */
+  void initialise();
 
   /*!
    * Set the geometry of the elevation map. Clears all the data.
@@ -229,7 +234,7 @@ class ElevationMap {
    * Updates the internal underlying map.
    * @param underlyingMap the underlying map.
    */
-  void underlyingMapCallback(const grid_map_msgs::GridMap& underlyingMap);
+  void underlyingMapCallback(const grid_map_msgs::msg::GridMap& underlyingMap);
 
   /*!
    * Method to set the height value around the center of the robot, can be used for initialization.
@@ -274,7 +279,7 @@ class ElevationMap {
   static float cumulativeDistributionFunction(float x, float mean, float standardDeviation);
 
   //! ROS node.
-  rclcpp::Node node_;
+  rclcpp::Node* node_;
 
   //! Raw elevation map as grid map.
   grid_map::GridMap rawMap_;
@@ -298,8 +303,8 @@ class ElevationMap {
   kindr::HomTransformQuatD pose_;
 
   //! ROS publishers. Publishing of the raw elevation map is handled by the postprocessing pool.
-  rclcpp::Publisher<grid_map_msgs::GridMap>::SharedPtr elevationMapFusedPublisher_;
-  rclcpp::Publisher<grid_map_msgs::GridMap>::SharedPtr visibilityCleanupMapPublisher_;
+  rclcpp::Publisher<grid_map_msgs::msg::GridMap>::SharedPtr elevationMapFusedPublisher_;
+  rclcpp::Publisher<grid_map_msgs::msg::GridMap>::SharedPtr visibilityCleanupMapPublisher_;
 
   //! Mutex lock for fused map.
   boost::recursive_mutex fusedMapMutex_;
@@ -311,7 +316,7 @@ class ElevationMap {
   boost::recursive_mutex visibilityCleanupMapMutex_;
 
   //! Underlying map subscriber.
-  rclcpp::Subscription<grid_map_msgs::GridMap>::SharedPtr underlyingMapSubscriber_;
+  rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr underlyingMapSubscriber_;
 
   //! Initial ros time
   rclcpp::Time initialTime_;

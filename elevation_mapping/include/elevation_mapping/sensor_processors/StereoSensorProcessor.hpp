@@ -26,8 +26,10 @@ class StereoSensorProcessor : public SensorProcessorBase {
   /*!
    * Constructor.
    * @param node the ROS node.
+   * @param input_name the name of the input topic prefix.
+   * @param generalParameters the general parameters.
    */
-  StereoSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters);
+  StereoSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.
@@ -35,6 +37,8 @@ class StereoSensorProcessor : public SensorProcessorBase {
   ~StereoSensorProcessor() override;
 
  private:
+  std::string input_name_ = "";
+
   /*!
    * Reads and verifies the parameters.
    * @return true if successful.

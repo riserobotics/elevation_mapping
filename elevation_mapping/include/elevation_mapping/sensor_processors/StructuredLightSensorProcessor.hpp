@@ -21,8 +21,10 @@ class StructuredLightSensorProcessor : public SensorProcessorBase {
   /*!
    * Constructor.
    * @param node the ROS node.
+   * @param input_name the name of the input topic prefix.
+   * @param generalParameters the general parameters.
    */
-  StructuredLightSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters);
+  StructuredLightSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.
@@ -30,6 +32,8 @@ class StructuredLightSensorProcessor : public SensorProcessorBase {
   ~StructuredLightSensorProcessor() override;
 
  private:
+  std::string input_name_ = "";
+
   /*!
    * Reads and verifies the parameters.
    * @return true if successful.

@@ -14,18 +14,18 @@
 
 namespace elevation_mapping {
 
-PostprocessingPipelineFunctor::PostprocessingPipelineFunctor(rclcpp::Node& node)
+PostprocessingPipelineFunctor::PostprocessingPipelineFunctor(rclcpp::Node* node)
     : node_(node), filterChain_("grid_map::GridMap"), filterChainConfigured_(false) {
   // TODO (magnus) Add logic when setting up failed. What happens actually if it is not configured?
   declareParameters();
   readParameters();
   const Parameters parameters{parameters_.getData()};
-  publisher_ = node->create_publisher<grid_map_msgs::GridMap>(parameters.outputTopic_, 1, rclcpp::QoS(1).transient_local());
+  publisher_ = node_->create_publisher<grid_map_msgs::msg::GridMap>(parameters.outputTopic_, rclcpp::QoS(1).transient_local());
 
   // Setup filter chain.
-  if (!node->has_parameter(parameters.filterChainParametersName_) ||
-      !filterChain_.configure(parameters.filterChainParametersName_, node)) {
-    RCLCPP_WARN(node->get_logger(), "Could not configure the filter chain. Will publish the raw elevation map without postprocessing!");
+  if (!node_->has_parameter(parameters.filterChainParametersName_) ||
+      !filterChain_.configure(parameters.filterChainParametersName_, node_->get_node_logging_interface(), node_->get_node_parameters_interface())) {
+    RCLCPP_WARN(node_->get_logger(), "Could not configure the filter chain. Will publish the raw elevation map without postprocessing!");
     return;
   }
 
@@ -41,8 +41,8 @@ void PostprocessingPipelineFunctor::declareParameters() {
 
 void PostprocessingPipelineFunctor::readParameters() {
   Parameters parameters;
-  parameters.outputTopic_ = node_->get_parameter("output_topic");
-  parameters.filterChainParametersName_ = node_->get_parameter("postprocessor_pipeline_name");
+  node_->get_parameter("output_topic", parameters.outputTopic_);
+  node_->get_parameter("postprocessor_pipeline_name", parameters.filterChainParametersName_);
   parameters_.setData(parameters);
 }
 
@@ -63,14 +63,13 @@ grid_map::GridMap PostprocessingPipelineFunctor::operator()(GridMap& inputMap) {
 
 void PostprocessingPipelineFunctor::publish(const GridMap& gridMap) const {
   // Publish filtered output grid map.
-  grid_map_msgs::GridMap outputMessage;
-  grid_map::GridMapRosConverter::toMessage(gridMap, outputMessage);
-  publisher_->publish(outputMessage);
-  RCLCPP_DEBUG(node->get_logger(), "Elevation map raw has been published.");
+  static std::unique_ptr<grid_map_msgs::msg::GridMap> outputMessage = grid_map::GridMapRosConverter::toMessage(gridMap);
+  publisher_->publish(*outputMessage);
+  RCLCPP_DEBUG(node_->get_logger(), "Elevation map raw has been published.");
 }
 
 bool PostprocessingPipelineFunctor::hasSubscribers() const {
-  return publisher_->get_subscriber_count() > 0;
+  return publisher_->get_subscription_count() > 0;
 }
 
 }  // namespace elevation_mapping

@@ -36,7 +36,7 @@ class RobotMotionMapUpdater {
   /*!
    * Constructor.
    */
-  explicit RobotMotionMapUpdater(rclcpp::Node node);
+  explicit RobotMotionMapUpdater(rclcpp::Node* node);
 
   /*!
    * Destructor.
@@ -81,7 +81,7 @@ class RobotMotionMapUpdater {
   bool computeRelativeCovariance(const Pose& robotPose, const ReducedCovariance& reducedCovariance, ReducedCovariance& relativeCovariance);
 
   //! ROS node.
-  rclcpp::Node node_;
+  rclcpp::Node* node_;
 
   //! Time of the previous update.
   rclcpp::Time previousUpdateTime_;

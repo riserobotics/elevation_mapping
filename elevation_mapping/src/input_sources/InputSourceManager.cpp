@@ -11,7 +11,7 @@
 
 namespace elevation_mapping {
 
-InputSourceManager::InputSourceManager(const rclcpp::Node& node) : node_(node) {
+InputSourceManager::InputSourceManager(rclcpp::Node* node) : node_(node) {
   node->declare_parameter<std::vector<std::string>>("input_sources", {});
 }
 

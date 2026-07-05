@@ -17,7 +17,7 @@
 
 namespace elevation_mapping {
 
-Input::Input(rclcpp::Node node) : node_(node) {}
+Input::Input(rclcpp::Node* node) : node_(node) {}
 
 bool Input::configure(std::string name,
                       const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters) {
@@ -26,13 +26,12 @@ bool Input::configure(std::string name,
 
   // Check that configuration exist and has an appropriate type.
   using nameAndType = std::pair<std::string, rclcpp::ParameterType>;
-  for (const std::string& param : std::vector<std::string>{{"/type", rclcpp::ParameterType::PARAMETER_STRING},
+  for (const nameAndType& param : std::vector<nameAndType>{{"/type", rclcpp::ParameterType::PARAMETER_STRING},
                                                             {"/topic", rclcpp::ParameterType::PARAMETER_STRING},
-                                                            {"/queue_size", rclcpp::ParameterType::PARAMETER_INT},
-                                                            {"/publish_on_update", rclcpp::ParameterType::PARAMETER_BOOL},
-                                                            {"/sensor_processor", XmlRpc::XmlRpcValue::TypeStruct}}) {
+                                                            {"/queue_size", rclcpp::ParameterType::PARAMETER_INTEGER},
+                                                            {"/publish_on_update", rclcpp::ParameterType::PARAMETER_BOOL}}) {
     if (!node_->has_parameter(name + param.first)) {
-      RCLCPP_ERROR(node_->get_logger,
+      RCLCPP_ERROR(node_->get_logger(),
           "Could not configure input source %s because no %s was given.",
           name.c_str(), (name + param.first).c_str());
       return false;
@@ -66,14 +65,14 @@ bool Input::configure(std::string name,
   }
 
   RCLCPP_DEBUG(node_->get_logger(), "Configured %s:%s @ %s (publishing_on_update: %s), using %s to process data.\n", parameters.type_.c_str(),
-            parameters.name_.c_str(), node_.resolve_topic_or_service_name(parameters.topic_, false).c_str(), parameters.publishOnUpdate_ ? "true" : "false",
-            static_cast<std::string>(configuration["sensor_processor"]["type"]).c_str());
+            parameters.name_.c_str(), node_->get_node_topics_interface()->resolve_topic_name(parameters.topic_, false).c_str(), parameters.publishOnUpdate_ ? "true" : "false",
+            static_cast<std::string>(node_->get_parameter(name + "/type").as_string()).c_str());
   return true;
 }
 
 std::string Input::getSubscribedTopic() const {
   const Parameters parameters{parameters_.getData()};
-  return node_.resolve_topic_or_service_name(parameters.topic_, false);
+  return node_->get_node_topics_interface()->resolve_topic_name(parameters.topic_, false);
 }
 
 bool Input::configureSensorProcessor(std::string name,
@@ -82,7 +81,7 @@ bool Input::configureSensorProcessor(std::string name,
     RCLCPP_ERROR(node_->get_logger(), "Could not configure sensor processor of input source %s because no type was given.", name.c_str());
     return false;
   }
-  if (node_->get_parameter(name + "/sensor_processor/type").get_type != rclcpp::ParameterType::PARAMETER_STRING) {
+  if (node_->get_parameter(name + "/sensor_processor/type").get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
     RCLCPP_ERROR(node_->get_logger(),
         "Could not configure sensor processor of input source %s because the member 'type' has the "
         "wrong type.",

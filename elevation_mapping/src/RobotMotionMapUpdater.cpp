@@ -14,7 +14,7 @@
 
 namespace elevation_mapping {
 
-RobotMotionMapUpdater::RobotMotionMapUpdater(rclcpp::Node node) : node_(node), covarianceScale_(1.0) {
+RobotMotionMapUpdater::RobotMotionMapUpdater(rclcpp::Node* node) : node_(node), covarianceScale_(1.0) {
   previousReducedCovariance_.setZero();
   previousUpdateTime_ = node->now();
   // TODO(max): How to initialize previousRobotPose_?
@@ -25,7 +25,7 @@ RobotMotionMapUpdater::RobotMotionMapUpdater(rclcpp::Node node) : node_(node), c
 RobotMotionMapUpdater::~RobotMotionMapUpdater() = default;
 
 bool RobotMotionMapUpdater::readParameters() {
-  covarianceScale_ = node_->get_parameter("robot_motion_map_update/covariance_scale");
+  node_->get_parameter("robot_motion_map_update/covariance_scale", covarianceScale_);
   return true;
 }
 

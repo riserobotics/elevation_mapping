@@ -33,31 +33,36 @@ float intAsFloat(const uint32_t input) {
 
 namespace elevation_mapping {
 
-ElevationMap::ElevationMap(rclcpp::Node node)
+ElevationMap::ElevationMap(rclcpp::Node* node)
     : node_(node),
+      postprocessorPool_(1, node_),
       rawMap_({"elevation", "variance", "horizontal_variance_x", "horizontal_variance_y", "horizontal_variance_xy", "color", "time",
                "dynamic_time", "lowest_scan_point", "sensor_x_at_lowest_scan", "sensor_y_at_lowest_scan", "sensor_z_at_lowest_scan"}),
       fusedMap_({"elevation", "upper_bound", "lower_bound", "color"}),
-      postprocessorPool_(node->get_parameter("postprocessor_num_threads"), node_),
-      hasUnderlyingMap_(false) {
+      hasUnderlyingMap_(false) {}
+
+ElevationMap::~ElevationMap() = default;
+
+void ElevationMap::initialise() {
+  postprocessorPool_ = PostprocessorPool(node_->get_parameter("postprocessor_num_threads"), node_);
+
   rawMap_.setBasicLayers({"elevation", "variance"});
   fusedMap_.setBasicLayers({"elevation", "upper_bound", "lower_bound"});
   clear();
   const Parameters parameters{parameters_.getData()};
 
-  elevationMapFusedPublisher_ = node_->create_publisher<grid_map_msgs::GridMap>("elevation_map", 1);
+  elevationMapFusedPublisher_ = node_->create_publisher<grid_map_msgs::msg::GridMap>("elevation_map", 1);
   if (!parameters.underlyingMapTopic_.empty()) {
-    underlyingMapSubscriber_ = node_->create_subscription<grid_map_msgs::GridMap>(
-      parameters.underlyingMapTopic_, 1, &ElevationMap::underlyingMapCallback, this
-    );
+    underlyingMapSubscriber_ = node_->create_subscription<grid_map_msgs::msg::GridMap>(
+      parameters.underlyingMapTopic_, rclcpp::QoS(1), [this](grid_map_msgs::msg::GridMap::ConstSharedPtr msg) {
+          this->underlyingMapCallback(*msg);
+    });
   }
   // TODO(max): if (enableVisibilityCleanup_) when parameter cleanup is ready.
-  visibilityCleanupMapPublisher_ = node_->create_pubslisher<grid_map_msgs::GridMap>("visibility_cleanup_map", 1);
+  visibilityCleanupMapPublisher_ = node_->create_publisher<grid_map_msgs::msg::GridMap>("visibility_cleanup_map", 1);
 
-  initialTime_ = node->now();
+  initialTime_ = node_->now();
 }
-
-ElevationMap::~ElevationMap() = default;
 
 void ElevationMap::setGeometry(const grid_map::Length& length, const double& resolution, const grid_map::Position& position) {
   boost::recursive_mutex::scoped_lock scopedLockForRawData(rawMapMutex_);
@@ -561,15 +566,14 @@ bool ElevationMap::publishFusedElevationMap() {
   grid_map::GridMap fusedMapCopy = fusedMap_;
   scopedLock.unlock();
   fusedMapCopy.add("uncertainty_range", fusedMapCopy.get("upper_bound") - fusedMapCopy.get("lower_bound"));
-  grid_map_msgs::GridMap message;
-  grid_map::GridMapRosConverter::toMessage(fusedMapCopy, message);
-  elevationMapFusedPublisher_.publish(message);
+  std::unique_ptr<grid_map_msgs::msg::GridMap> message = grid_map::GridMapRosConverter::toMessage(fusedMapCopy);
+  elevationMapFusedPublisher_->publish(*message);
   RCLCPP_DEBUG(node_->get_logger(), "Elevation map (fused) has been published.");
   return true;
 }
 
 bool ElevationMap::publishVisibilityCleanupMap() {
-  if (visibilityCleanupMapPublisher_.getNumSubscribers() < 1) {
+  if (visibilityCleanupMapPublisher_->get_subscription_count() < 1) {
     return false;
   }
   boost::recursive_mutex::scoped_lock scopedLock(visibilityCleanupMapMutex_);
@@ -582,9 +586,8 @@ bool ElevationMap::publishVisibilityCleanupMap() {
   visibilityCleanupMapCopy.erase("horizontal_variance_xy");
   visibilityCleanupMapCopy.erase("color");
   visibilityCleanupMapCopy.erase("time");
-  grid_map_msgs::GridMap message;
-  grid_map::GridMapRosConverter::toMessage(visibilityCleanupMapCopy, message);
-  visibilityCleanupMapPublisher_.publish(message);
+  std::unique_ptr<grid_map_msgs::msg::GridMap> message = grid_map::GridMapRosConverter::toMessage(visibilityCleanupMapCopy);
+  visibilityCleanupMapPublisher_->publish(*message);
   RCLCPP_DEBUG(node_->get_logger(), "Visibility cleanup map has been published.");
   return true;
 }
@@ -608,12 +611,12 @@ void ElevationMap::setFusedGridMap(const grid_map::GridMap& map) {
 }
 
 rclcpp::Time ElevationMap::getTimeOfLastUpdate() {
-  return rclcpp::Time t(rawMap_.getTimestamp());
+  return rclcpp::Time(rawMap_.getTimestamp());
 }
 
 rclcpp::Time ElevationMap::getTimeOfLastFusion() {
   boost::recursive_mutex::scoped_lock scopedLock(fusedMapMutex_);
-  return rclcpp::Time t(fusedMap_.getTimestamp());
+  return rclcpp::Time(fusedMap_.getTimestamp());
 }
 
 const kindr::HomTransformQuatD& ElevationMap::getPose() {
@@ -676,10 +679,10 @@ bool ElevationMap::hasRawMapSubscribers() const {
 }
 
 bool ElevationMap::hasFusedMapSubscribers() const {
-  return elevationMapFusedPublisher_.getNumSubscribers() >= 1;
+  return elevationMapFusedPublisher_->get_subscription_count() >= 1;
 }
 
-void ElevationMap::underlyingMapCallback(const grid_map_msgs::GridMap& underlyingMap) {
+void ElevationMap::underlyingMapCallback(const grid_map_msgs::msg::GridMap& underlyingMap) {
   const Parameters parameters{parameters_.getData()};
   RCLCPP_INFO(node_->get_logger(), "Updating underlying map.");
   grid_map::GridMapRosConverter::fromMessage(underlyingMap, underlyingMap_);

@@ -18,17 +18,17 @@
 
 namespace elevation_mapping {
 
-StereoSensorProcessor::StereoSensorProcessor(rclcpp::Node& node, const SensorProcessorBase::GeneralParameters& generalParameters)
-  : SensorProcessorBase(node, generalParameters), originalWidth_(1) {
-    node->declare_parameter<double>(input_name_ + "sensor_processor/p_1", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/p_2", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/p_3", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/p_4", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/p_5", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/depth_to_disparity_factor", 0.0);
-    node->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
-    node->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+StereoSensorProcessor::StereoSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters)
+  : SensorProcessorBase(node, input_name, generalParameters), input_name_(input_name + "/"), originalWidth_(1) {
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/p_1", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/p_2", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/p_3", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/p_4", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/p_5", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/depth_to_disparity_factor", 0.0);
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
   }
 
 StereoSensorProcessor::~StereoSensorProcessor() = default;

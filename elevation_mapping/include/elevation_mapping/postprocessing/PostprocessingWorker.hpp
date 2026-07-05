@@ -29,7 +29,7 @@ class PostprocessingWorker {
  public:
   using GridMap = grid_map::GridMap;
 
-  explicit PostprocessingWorker(rclcpp::Node node);
+  explicit PostprocessingWorker(rclcpp::Node* node);
 
   /*! @name Accessors */
   ///@{

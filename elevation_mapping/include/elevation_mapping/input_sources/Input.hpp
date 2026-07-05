@@ -25,14 +25,14 @@ class ElevationMapping;  // Forward declare to avoid cyclic import dependency.
 class Input {
  public:
   template <typename MsgT>
-  using CallbackT = void (ElevationMapping::*)(const boost::shared_ptr<const MsgT>&, bool, const SensorProcessorBase::Ptr&);
+  using CallbackT = void (ElevationMapping::*)(typename MsgT::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&);
 
   /**
    * @brief Constructor.
    * @param node Reference to the node of the manager. Used to subscribe
    * to inputs.
    */
-  explicit Input(rclcpp::Node node);
+  explicit Input(rclcpp::Node* node);
 
   /**
    * Whether the input source is enabled or not.
@@ -83,12 +83,11 @@ class Input {
    * processor.
    * @return True if successful.
    */
-  bool configureSensorProcessor(std::string name, const XmlRpc::XmlRpcValue& parameters,
-                                const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters);
+  bool configureSensorProcessor(std::string name, const SensorProcessorBase::GeneralParameters& generalSensorProcessorParameters);
 
   // ROS connection.
   rclcpp::SubscriptionBase::SharedPtr subscriber_;
-  rclcpp::Node node_;
+  rclcpp::Node* node_;
 
   //! Sensor processor
   SensorProcessorBase::Ptr sensorProcessor_;

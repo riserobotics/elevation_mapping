@@ -9,7 +9,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(ament_cmake REQUIRED)
 
-find_package(tf2_eigen REQUIRED)
 find_package(grid_map_core REQUIRED)
 find_package(grid_map_ros REQUIRED)
 find_package(grid_map_msgs REQUIRED)
@@ -20,7 +19,10 @@ find_package(pcl_ros REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_eigen REQUIRED)
 
 find_package(Boost REQUIRED COMPONENTS system)
@@ -91,7 +93,6 @@ target_include_directories(
     ${PROJECT_NAME}_library PUBLIC include
 )
 ament_target_dependencies(${PROJECT_NAME}_library
-  tf2_eigen
   grid_map_core
   grid_map_ros
   grid_map_msgs
@@ -101,12 +102,17 @@ ament_target_dependencies(${PROJECT_NAME}_library
   pcl_ros
   sensor_msgs
   std_msgs
+  std_srvs
   tf2
+  tf2_ros
+  tf2_geometry_msgs
+  geometry_msgs
   tf2_eigen
 )
 target_link_libraries(${PROJECT_NAME}_library
   ${PROJECT_NAME}_pcl_types
   ${Boost_LIBRARIES}
+  Eigen3::Eigen
 )
 
 install(

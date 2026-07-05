@@ -17,7 +17,7 @@
 #include <pcl/pcl_base.h>
 
 // TF
-#include <tf_conversions/tf_eigen.h>
+#include <tf2_eigen/tf2_eigen.hpp>
 
 // STL
 #include <cmath>
@@ -28,11 +28,8 @@
 
 namespace elevation_mapping {
 
-SensorProcessorBase::SensorProcessorBase(rclcpp::Node& node, std::string input_name, const GeneralParameters& generalConfig)
-    : input_name_(input_name + "/"), SensorProcessorBase::SensorProcessorBase(node, generalConfig) {}
-
-SensorProcessorBase::SensorProcessorBase(rclcpp::Node& node, const GeneralParameters& generalConfig)
-    : node_(node), firstTfAvailable_(false) {
+SensorProcessorBase::SensorProcessorBase(rclcpp::Node* node, std::string input_name, const GeneralParameters& generalConfig)
+    : node_(node), input_name_(input_name + "/"), firstTfAvailable_(false), tfBuffer_(node->get_clock()), transformListener_(tfBuffer_) {
   pcl::console::setVerbosityLevel(pcl::console::L_ERROR);
   transformationSensorToMap_.setIdentity();
   generalParameters_ = generalConfig;
@@ -42,7 +39,7 @@ SensorProcessorBase::SensorProcessorBase(rclcpp::Node& node, const GeneralParame
   node_->declare_parameter<double>(input_name_ + "sensor_processor/apply_voxelgrid_filter", false);
   node_->declare_parameter<double>(input_name_ + "sensor_processor/voxelgrid_filter_size", 0.0);
 
-  RCLCPP_DEBUG(node->get_logger(),
+  RCLCPP_DEBUG(node_->get_logger(),
       "Sensor processor general parameters are:"
       "\n\t- robot_base_frame_id: %s"
       "\n\t- map_frame_id: %s",
@@ -54,10 +51,10 @@ SensorProcessorBase::~SensorProcessorBase() = default;
 bool SensorProcessorBase::readParameters() {
   Parameters parameters;
   node_->get_parameter(input_name_ + "sensor_processor/ignore_points_above", parameters.ignorePointsUpperThreshold_);
-  node->get_parameter(input_name_ + "sensor_processor/ignore_points_below", parameters.ignorePointsLowerThreshold_);
+  node_->get_parameter(input_name_ + "sensor_processor/ignore_points_below", parameters.ignorePointsLowerThreshold_);
 
   node_->get_parameter(input_name_ + "sensor_processor/apply_voxelgrid_filter", parameters.applyVoxelGridFilter_);
-  node->get_parameter(input_name_ + "sensor_processor/voxelgrid_filter_size", parameters.sensorParameters_["voxelgrid_filter_size"]);
+  node_->get_parameter(input_name_ + "sensor_processor/voxelgrid_filter_size", parameters.sensorParameters_["voxelgrid_filter_size"]);
   parameters_.setData(parameters);
   return true;
 }
@@ -98,31 +95,50 @@ bool SensorProcessorBase::process(const PointCloudType::ConstPtr pointCloudInput
 bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
   const Parameters parameters{parameters_.getData()};
   try {
-    transformListener_.waitForTransform(sensorFrameId_, generalParameters_.mapFrameId_, timeStamp, rclcpp::Duration::from_seconds(1.0));
+    const auto timeout = tf2::durationFromSec(1.0);
 
-    tf::StampedTransform transformTf;
-    transformListener_.lookupTransform(generalParameters_.mapFrameId_, sensorFrameId_, timeStamp, transformTf);
-    poseTFToEigen(transformTf, transformationSensorToMap_);
+  if (!tfBuffer_.canTransform(
+        generalParameters_.mapFrameId_,
+        sensorFrameId_,
+        timeStamp,
+        timeout)) {
+    return false;
+  }
 
-    transformListener_.lookupTransform(generalParameters_.robotBaseFrameId_, sensorFrameId_, timeStamp,
-                                       transformTf);  // TODO(max): Why wrong direction?
-    Eigen::Affine3d transform;
-    poseTFToEigen(transformTf, transform);
-    rotationBaseToSensor_.setMatrix(transform.rotation().matrix());
-    translationBaseToSensorInBaseFrame_.toImplementation() = transform.translation();
+  geometry_msgs::msg::TransformStamped transformStamped;
 
-    transformListener_.lookupTransform(generalParameters_.mapFrameId_, generalParameters_.robotBaseFrameId_, timeStamp,
-                                       transformTf);  // TODO(max): Why wrong direction?
-    poseTFToEigen(transformTf, transform);
-    rotationMapToBase_.setMatrix(transform.rotation().matrix());
-    translationMapToBaseInMapFrame_.toImplementation() = transform.translation();
+  transformStamped = tfBuffer_.lookupTransform(
+      generalParameters_.mapFrameId_,
+      sensorFrameId_,
+      timeStamp);
 
-    if (!firstTfAvailable_) {
-      firstTfAvailable_ = true;
-    }
+  transformationSensorToMap_ = tf2::transformToEigen(transformStamped);
 
-    return true;
-  } catch (tf::TransformException& ex) {
+  transformStamped = tfBuffer_.lookupTransform(
+      generalParameters_.robotBaseFrameId_,
+      sensorFrameId_,
+      timeStamp);
+
+  Eigen::Affine3d transform;
+  transform = tf2::transformToEigen(transformStamped);
+  rotationBaseToSensor_.setMatrix(transform.rotation().matrix());
+  translationBaseToSensorInBaseFrame_.toImplementation() = transform.translation();
+
+  transformStamped = tfBuffer_.lookupTransform(
+      generalParameters_.mapFrameId_,
+      generalParameters_.robotBaseFrameId_,
+      timeStamp);
+
+  transform = tf2::transformToEigen(transformStamped);
+  rotationMapToBase_.setMatrix(transform.rotation().matrix());
+  translationMapToBaseInMapFrame_.toImplementation() = transform.translation();
+
+  if (!firstTfAvailable_) {
+    firstTfAvailable_ = true;
+  }
+
+  return true;
+  } catch (tf2::TransformException& ex) {
     if (!firstTfAvailable_) {
       return false;
     }
@@ -136,22 +152,23 @@ bool SensorProcessorBase::transformPointCloud(PointCloudType::ConstPtr pointClou
   rclcpp::Time timeStamp(1000 * pointCloud->header.stamp);
   const std::string inputFrameId(pointCloud->header.frame_id);
 
-  tf::StampedTransform transformTf;
+  geometry_msgs::msg::TransformStamped transformStamped;
   try {
-    transformListener_.waitForTransform(targetFrame, inputFrameId, timeStamp, rclcpp::Duration::from_seconds(1.0), rclcpp::Duration::from_seconds(0.001));
-    transformListener_.lookupTransform(targetFrame, inputFrameId, timeStamp, transformTf);
-  } catch (tf::TransformException& ex) {
+    if (!tfBuffer_.canTransform(targetFrame, inputFrameId, timeStamp, rclcpp::Duration::from_seconds(1.0))) {
+      RCLCPP_ERROR(node_->get_logger(), "Could not transform from %s to %s.", inputFrameId.c_str(), targetFrame.c_str());
+      return false;
+    }
+    transformStamped = tfBuffer_.lookupTransform(targetFrame, inputFrameId, timeStamp);
+  } catch (const tf2::TransformException& ex) {
     RCLCPP_ERROR(node_->get_logger(), "%s", ex.what());
     return false;
   }
 
-  Eigen::Affine3d transform;
-  poseTFToEigen(transformTf, transform);
+  Eigen::Affine3d transform = tf2::transformToEigen(transformStamped);
   pcl::transformPointCloud(*pointCloud, *pointCloudTransformed, transform.cast<float>());
   pointCloudTransformed->header.frame_id = targetFrame;
-
-  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), 5, "Point cloud transformed to frame %s for time stamp %f.", targetFrame.c_str(),
-                     pointCloudTransformed->header.stamp / 1000.0);
+  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000, "Point cloud transformed to frame %s for time stamp %f.",
+      targetFrame.c_str(), pointCloudTransformed->header.stamp / 1000.0);
   return true;
 }
 
@@ -205,7 +222,7 @@ bool SensorProcessorBase::filterPointCloud(const PointCloudType::Ptr pointCloud)
     voxelGridFilter.filter(tempPointCloud);
     pointCloud->swap(tempPointCloud);
   }
-  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), 2, "cleanPointCloud() reduced point cloud to %i points.", static_cast<int>(pointCloud->size()));
+  RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "cleanPointCloud() reduced point cloud to %i points.", static_cast<int>(pointCloud->size()));
   return true;
 }
 

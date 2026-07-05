@@ -25,7 +25,7 @@ class InputSourceManager {
    * @brief Constructor.
    * @param node Used to resolve the namespace and setup the subscribers.
    */
-  explicit InputSourceManager(const rclcpp::Node& node);
+  explicit InputSourceManager(rclcpp::Node* node);
 
   /**
    * @brief Configure the input sources.
@@ -57,7 +57,7 @@ class InputSourceManager {
   std::vector<Input> sources_;
 
   //! Node to load.
-  rclcpp::Node node_;
+  rclcpp::Node* node_;
 };
 
 // Template definitions
@@ -65,7 +65,7 @@ class InputSourceManager {
 template <typename... MsgT>
 bool InputSourceManager::registerCallbacks(ElevationMapping& map, std::pair<const char*, Input::CallbackT<MsgT>>... callbacks) {
   if (sources_.empty()) {
-    RCLCPP_WARN(map->get_logger(), "Not registering any callbacks, no input sources given. Did you configure the InputSourceManager?");
+    RCLCPP_WARN(node_->get_logger(), "Not registering any callbacks, no input sources given. Did you configure the InputSourceManager?");
     return true;
   }
   for (Input& source : sources_) {
@@ -77,10 +77,10 @@ bool InputSourceManager::registerCallbacks(ElevationMapping& map, std::pair<cons
       }
     }
     if (not callbackRegistered) {
-      RCLCPP_WARN(map->get_logger(), "The configuration contains input sources of an unknown type: %s", source.getType().c_str());
-      RCLCPP_WARN(map->get_logger(), "Available types are:");
+      RCLCPP_WARN(node_->get_logger(), "The configuration contains input sources of an unknown type: %s", source.getType().c_str());
+      RCLCPP_WARN(node_->get_logger(), "Available types are:");
       for (auto& callback : {callbacks...}) {
-        RCLCPP_WARN(map->get_logger(), "- %s", callback.first);
+        RCLCPP_WARN(node_->get_logger(), "- %s", callback.first);
       }
       return false;
     }

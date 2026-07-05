@@ -10,7 +10,11 @@
 
 // ROS
 #include "rclcpp/rclcpp.hpp"
-#include <tf/transform_listener.h>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+#include <tf2/exceptions.h>
+#include <tf2/time.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
 
 // Eigen
 #include <Eigen/Core>
@@ -53,17 +57,11 @@ class SensorProcessorBase {
 
   /*!
    * Constructor.
-   * @param nodeHandle the ROS node.
-   * @param generalConfig General parameters that the sensor processor must know in order to work. // TODO (magnus) improve documentation.
-   */
-  SensorProcessorBase(rclcpp::Node& node, const GeneralParameters& generalConfig);
-  /*!
-   * Constructor including input device name.
    * @param nodeHandle the ROS node handle.
    * @param input_name Input device name, used as prefix for parameters.
    * @param generalConfig General parameters that the sensor processor must know in order to work. // TODO (magnus) improve documentation.
    */
-  SensorProcessorBase(rclcpp::Node& node, std::string input_name, const GeneralParameters& generalConfig)
+  SensorProcessorBase(rclcpp::Node* node, std::string input_name, const GeneralParameters& generalConfig);
   /*!
    * Destructor.
    */
@@ -143,13 +141,14 @@ class SensorProcessorBase {
   void removePointsOutsideLimits(PointCloudType::ConstPtr reference, std::vector<PointCloudType::Ptr>& pointClouds);
 
   //! ROS nodehandle.
-  rclcpp::Node& node_;
+  rclcpp::Node* node_;
 
   //! Input device name (used to determine ROS parameters)
   std::string input_name_ = "";
 
   //! TF transform listener.
-  tf::TransformListener transformListener_;
+  tf2_ros::Buffer tfBuffer_;
+  tf2_ros::TransformListener transformListener_;
 
   //! Rotation from Base to Sensor frame (C_SB)
   kindr::RotationMatrixD rotationBaseToSensor_;

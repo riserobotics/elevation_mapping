@@ -10,7 +10,7 @@
 
 namespace elevation_mapping {
 
-PostprocessingWorker::PostprocessingWorker(rclcpp::Node node)
+PostprocessingWorker::PostprocessingWorker(rclcpp::Node* node)
     : functor_(node), work_(ioService_), thread_([this] { this->ioService_.run(); }) {}
 
 PostprocessingWorker::GridMap PostprocessingWorker::processBuffer() {
