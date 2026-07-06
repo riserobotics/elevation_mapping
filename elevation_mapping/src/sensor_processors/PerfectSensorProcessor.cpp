@@ -27,6 +27,9 @@ namespace elevation_mapping {
 PerfectSensorProcessor::PerfectSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters)
     : SensorProcessorBase(node, input_name, generalParameters), input_name_(input_name + "/") {}
 
+PerfectSensorProcessor::PerfectSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
+    : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")) {}
+  
 PerfectSensorProcessor::~PerfectSensorProcessor() = default;
 
 bool PerfectSensorProcessor::readParameters() {

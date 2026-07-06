@@ -35,17 +35,15 @@ namespace elevation_mapping {
 
 ElevationMap::ElevationMap(rclcpp::Node* node)
     : node_(node),
-      postprocessorPool_(1, node_),
       rawMap_({"elevation", "variance", "horizontal_variance_x", "horizontal_variance_y", "horizontal_variance_xy", "color", "time",
                "dynamic_time", "lowest_scan_point", "sensor_x_at_lowest_scan", "sensor_y_at_lowest_scan", "sensor_z_at_lowest_scan"}),
       fusedMap_({"elevation", "upper_bound", "lower_bound", "color"}),
+      postprocessorPool_(node_->declare_parameter<int>("postprocessor_num_threads", 1), node_),
       hasUnderlyingMap_(false) {}
 
 ElevationMap::~ElevationMap() = default;
 
 void ElevationMap::initialise() {
-  postprocessorPool_ = PostprocessorPool(node_->get_parameter("postprocessor_num_threads"), node_);
-
   rawMap_.setBasicLayers({"elevation", "variance"});
   fusedMap_.setBasicLayers({"elevation", "upper_bound", "lower_bound"});
   clear();

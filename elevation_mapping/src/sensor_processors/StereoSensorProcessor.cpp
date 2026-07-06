@@ -31,6 +31,19 @@ StereoSensorProcessor::StereoSensorProcessor(rclcpp::Node* node, std::string inp
     node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
   }
 
+StereoSensorProcessor::StereoSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
+  : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")), originalWidth_(1) {
+    node_->declare_parameter<double>("sensor_processor/p_1", 0.0);
+    node_->declare_parameter<double>("sensor_processor/p_2", 0.0);
+    node_->declare_parameter<double>("sensor_processor/p_3", 0.0);
+    node_->declare_parameter<double>("sensor_processor/p_4", 0.0);
+    node_->declare_parameter<double>("sensor_processor/p_5", 0.0);
+    node_->declare_parameter<double>("sensor_processor/lateral_factor", 0.0);
+    node_->declare_parameter<double>("sensor_processor/depth_to_disparity_factor", 0.0);
+    node_->declare_parameter<double>("sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    node_->declare_parameter<double>("sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+  }
+
 StereoSensorProcessor::~StereoSensorProcessor() = default;
 
 bool StereoSensorProcessor::readParameters() {

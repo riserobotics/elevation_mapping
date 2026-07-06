@@ -23,8 +23,7 @@ namespace elevation_mapping {
  * C. V., Izadi, S., & Lovell, D., Modeling Kinect Sensor Noise for Improved 3D Reconstruction and Tracking, 2012.
  */
 
-StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* node, std::string input_name,
-                                                               const SensorProcessorBase::GeneralParameters& generalParameters)
+StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters)
   : SensorProcessorBase(node, input_name, generalParameters), input_name_(input_name + "/") {
     node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_a", 0.0);
     node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_b", 0.0);
@@ -34,6 +33,17 @@ StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* nod
     node_->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
     node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
     node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+  }
+StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
+  : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")) {
+    node_->declare_parameter<double>("sensor_processor/normal_factor_a", 0.0);
+    node_->declare_parameter<double>("sensor_processor/normal_factor_b", 0.0);
+    node_->declare_parameter<double>("sensor_processor/normal_factor_c", 0.0);
+    node_->declare_parameter<double>("sensor_processor/normal_factor_d", 0.0);
+    node_->declare_parameter<double>("sensor_processor/normal_factor_e", 0.0);
+    node_->declare_parameter<double>("sensor_processor/lateral_factor", 0.0);
+    node_->declare_parameter<double>("sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    node_->declare_parameter<double>("sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
   }
 
 StructuredLightSensorProcessor::~StructuredLightSensorProcessor() = default;

@@ -30,6 +30,7 @@ class StereoSensorProcessor : public SensorProcessorBase {
    * @param generalParameters the general parameters.
    */
   StereoSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
+  StereoSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.

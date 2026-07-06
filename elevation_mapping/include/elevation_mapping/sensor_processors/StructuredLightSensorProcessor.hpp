@@ -25,6 +25,7 @@ class StructuredLightSensorProcessor : public SensorProcessorBase {
    * @param generalParameters the general parameters.
    */
   StructuredLightSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
+  StructuredLightSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.

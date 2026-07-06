@@ -47,7 +47,7 @@ class InputSourceManager {
   template <typename... MsgT>
   bool registerCallbacks(ElevationMapping& map, std::pair<const char*, Input::CallbackT<MsgT>>... callbacks);
 
-  /**
+  /** 
    * @return The number of successfully configured input sources.
    */
   int getNumberOfSources();
@@ -72,7 +72,7 @@ bool InputSourceManager::registerCallbacks(ElevationMapping& map, std::pair<cons
     bool callbackRegistered = false;
     for (auto& callback : {callbacks...}) {
       if (source.getType() == callback.first) {
-        source.registerCallback(map, callback.second);
+        source.registerCallback<MsgT>(map, callback.second);
         callbackRegistered = true;
       }
     }

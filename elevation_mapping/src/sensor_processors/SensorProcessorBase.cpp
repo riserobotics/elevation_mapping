@@ -29,7 +29,10 @@
 namespace elevation_mapping {
 
 SensorProcessorBase::SensorProcessorBase(rclcpp::Node* node, std::string input_name, const GeneralParameters& generalConfig)
-    : node_(node), input_name_(input_name + "/"), firstTfAvailable_(false), tfBuffer_(node->get_clock()), transformListener_(tfBuffer_) {
+    : node_(node), input_name_(input_name + "/"), tfBuffer_(node->get_clock()), transformListener_(tfBuffer_), firstTfAvailable_(false) {
+  if (input_name == "/") {
+    input_name_ = ""; // workaround for deprecated point cloud topic (no input name prefix)
+  }
   pcl::console::setVerbosityLevel(pcl::console::L_ERROR);
   transformationSensorToMap_.setIdentity();
   generalParameters_ = generalConfig;

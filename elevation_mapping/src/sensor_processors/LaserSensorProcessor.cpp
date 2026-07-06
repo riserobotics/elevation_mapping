@@ -34,6 +34,13 @@ LaserSensorProcessor::LaserSensorProcessor(rclcpp::Node* node, std::string input
       node->declare_parameter<double>(input_name_ + "sensor_processor/beam_constant", 0.0);
     }
 
+LaserSensorProcessor::LaserSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
+    : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")) {
+      node->declare_parameter<double>("sensor_processor/min_radius", 0.0);
+      node->declare_parameter<double>("sensor_processor/beam_angle", 0.0);
+      node->declare_parameter<double>("sensor_processor/beam_constant", 0.0);
+    }
+
 LaserSensorProcessor::~LaserSensorProcessor() = default;
 
 bool LaserSensorProcessor::readParameters() {

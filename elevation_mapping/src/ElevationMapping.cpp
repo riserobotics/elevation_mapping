@@ -37,11 +37,11 @@ namespace elevation_mapping {
 ElevationMapping::ElevationMapping(const rclcpp::NodeOptions & options)
     : rclcpp::Node("elevation_mapping", options),
     inputSources_(this),
-    robotMotionMapUpdater_(this),
-    map_(this),
-    receivedFirstMatchingPointcloudAndPose_(false),
     tfBuffer_(this->get_clock()),
-    transformListener_(tfBuffer_) {
+    transformListener_(tfBuffer_),
+    map_(this),
+    robotMotionMapUpdater_(this),
+    receivedFirstMatchingPointcloudAndPose_(false) {
 #ifndef NDEBUG
   // Print a warning if built in debug.
   RCLCPP_WARN(this->get_logger(), 
@@ -72,10 +72,12 @@ void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_clo
   }
   if (!configuredInputSources && hasDeprecatedPointcloudTopic) {
     pointCloudSubscriber_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-        parameters.pointCloudTopic_, 1, [&](const auto& msg) { pointCloudCallback(msg, true, sensorProcessor_); });
+        parameters.pointCloudTopic_, 1, [&](sensor_msgs::msg::PointCloud2::SharedPtr msg) { this->pointCloudCallback(msg, true, sensorProcessor_); });
   }
   if (configuredInputSources) {
-    inputSources_.registerCallbacks(*this, make_pair("pointcloud", &ElevationMapping::pointCloudCallback));
+    inputSources_.registerCallbacks<sensor_msgs::msg::PointCloud2>(
+    *this, std::pair<const char*, Input::CallbackT<sensor_msgs::msg::PointCloud2>>{
+        "pointcloud", &ElevationMapping::pointCloudCallback});
   }
 
   if (!parameters.robotPoseTopic_.empty()) {
@@ -351,7 +353,7 @@ bool ElevationMapping::readParameters(bool reload) {
   } else if (sensorType == "perfect") {
     sensorProcessor_ = std::make_unique<PerfectSensorProcessor>(this, generalSensorProcessorConfig);
   } else {
-    RCLCPP_ERROR(this->get_logger(), "The sensor type %s is not available.", sensorType.c_str())
+    RCLCPP_ERROR(this->get_logger(), "The sensor type %s is not available.", sensorType.c_str());
   }
   if (!sensorProcessor_->readParameters()) {
     return false;
@@ -412,7 +414,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
 
   // Check if point cloud has corresponding robot pose at the beginning
   if (!receivedFirstMatchingPointcloudAndPose_) {
-    const double oldestPoseTime = robotPoseCache_.getOldestTime().sec;
+    const double oldestPoseTime = robotPoseCache_.getOldestTime().seconds();
     const double currentPointCloudTime = pointCloudMsg->header.stamp.sec;
 
     if (currentPointCloudTime < oldestPoseTime) {
@@ -441,7 +443,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
   Eigen::Matrix<double, 6, 6> robotPoseCovariance;
   robotPoseCovariance.setZero();
   if (!parameters.ignoreRobotMotionUpdates_) {
-    boost::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage =
+    std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage =
         robotPoseCache_.getElemBeforeTime(lastPointCloudUpdateTime_);
     if (!poseMessage) {
       // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
@@ -593,7 +595,7 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
   }
 
   // Get robot pose at requested time.
-  boost::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
+  std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
   if (!poseMessage) {
     // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
     if (robotPoseCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
@@ -628,7 +630,7 @@ bool ElevationMapping::updateMapLocation() {
   geometry_msgs::msg::PointStamped trackPointTransformed;
 
   try {
-    transformListener_.transformPoint(map_.getFrameId(), trackPoint, trackPointTransformed);
+    trackPointTransformed = tfBuffer_.transform(trackPoint, map_.getFrameId());
   } catch (tf2::TransformException& ex) {
     RCLCPP_ERROR(this->get_logger(), "%s", ex.what());
     return false;
@@ -651,8 +653,7 @@ bool ElevationMapping::getFusedSubmapServiceCallback(std::shared_ptr<grid_map_ms
   map_.fuseArea(requestedSubmapPosition, requestedSubmapLength);
 
   bool isSuccess{false};
-  grid_map::Index index;
-  grid_map::GridMap subMap = map_.getFusedGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, index, isSuccess);
+  grid_map::GridMap subMap = map_.getFusedGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, isSuccess);
   scopedLock.unlock();
 
   if (request->layers.empty()) {
@@ -678,8 +679,7 @@ bool ElevationMapping::getRawSubmapServiceCallback(std::shared_ptr<grid_map_msgs
   boost::recursive_mutex::scoped_lock scopedLock(map_.getRawDataMutex());
 
   bool isSuccess{false};
-  grid_map::Index index;
-  grid_map::GridMap subMap = map_.getRawGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, index, isSuccess);
+  grid_map::GridMap subMap = map_.getRawGridMap().getSubmap(requestedSubmapPosition, requestedSubmapLength, isSuccess);
   scopedLock.unlock();
 
   if (request->layers.empty()) {
@@ -716,7 +716,7 @@ bool ElevationMapping::initializeElevationMap() {
 
       // Listen to transform between mapFrameId_ and targetFrameInitSubmap_ and use z value for initialization
       try {
-        if (!tfBuffer_.canTransform(parameters.mapFrameId_, parameters.targetFrameInitSubmap_, tf2::TimePointZero, rclcpp::Duration::from_seconds(5.0))) {
+        if (!tfBuffer_.canTransform(parameters.mapFrameId_, parameters.targetFrameInitSubmap_, tf2::TimePointZero, tf2::durationFromSec(5.0))) {
           RCLCPP_WARN(this->get_logger(), "Could not initialize elevation map with constant height. (This warning can be ignored if TF tree is not available.)");
           return false;
         }
@@ -869,8 +869,10 @@ void ElevationMapping::resetMapUpdateTimer() {
   if (periodSinceLastUpdate > parameters.maxNoUpdateDuration_) {
     periodSinceLastUpdate = rclcpp::Duration::from_seconds(0.0);
   }
-  mapUpdateTimer_->setPeriod(parameters.maxNoUpdateDuration_ - periodSinceLastUpdate);
-  mapUpdateTimer_->reset();
+  mapUpdateTimer_ = this->create_wall_timer((parameters.maxNoUpdateDuration_ - periodSinceLastUpdate).to_chrono<std::chrono::nanoseconds>(), [this]() {
+      mapUpdateTimer_->cancel(); // Stop future periodic executions (one-shot timer)
+      this->mapUpdateTimerCallback();
+      });
 }
 
 void ElevationMapping::stopMapUpdateTimer() {

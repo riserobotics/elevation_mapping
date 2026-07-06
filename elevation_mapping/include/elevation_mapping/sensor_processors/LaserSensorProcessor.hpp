@@ -25,7 +25,7 @@ class LaserSensorProcessor : public SensorProcessorBase {
    * @param generalParameters the general parameters.
    */
   LaserSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
-
+  LaserSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters);
   /*!
    * Destructor.
    */

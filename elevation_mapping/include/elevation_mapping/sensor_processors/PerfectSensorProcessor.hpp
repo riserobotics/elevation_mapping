@@ -25,6 +25,7 @@ class PerfectSensorProcessor : public SensorProcessorBase {
    * @param generalParameters the general parameters.
    */
   PerfectSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters);
+  PerfectSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters);
 
   /*!
    * Destructor.
