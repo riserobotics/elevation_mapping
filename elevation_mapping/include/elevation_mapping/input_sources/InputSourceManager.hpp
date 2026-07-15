@@ -37,15 +37,14 @@ class InputSourceManager {
   /**
    * @brief Registers the corresponding callback in the elevationMap.
    * @param map The map we want to link the input sources to.
-   * @param callbacks pairs of callback type strings and their corresponding
+   * @param callback pair of callback type strings and their corresponding
    * callback. E.g: std::make_pair("pointcloud",
    * &ElevationMap::pointCloudCallback), std::make_pair("depthimage",
    * &ElevationMap::depthImageCallback)
    * @tparam MsgT The message types of the callbacks
    * @return True if registering was successful.
    */
-  template <typename... MsgT>
-  bool registerCallbacks(ElevationMapping& map, std::pair<const char*, Input::CallbackT<MsgT>>... callbacks);
+  bool registerCallbacks(ElevationMapping& map, std::pair<const char*, void (ElevationMapping::*)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&)> callback);
 
   /** 
    * @return The number of successfully configured input sources.
@@ -62,26 +61,23 @@ class InputSourceManager {
 
 // Template definitions
 
-template <typename... MsgT>
-bool InputSourceManager::registerCallbacks(ElevationMapping& map, std::pair<const char*, Input::CallbackT<MsgT>>... callbacks) {
+inline bool InputSourceManager::registerCallbacks(ElevationMapping& map, std::pair<const char*, void (ElevationMapping::*)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&)> callback) {
   if (sources_.empty()) {
     RCLCPP_WARN(node_->get_logger(), "Not registering any callbacks, no input sources given. Did you configure the InputSourceManager?");
     return true;
   }
   for (Input& source : sources_) {
     bool callbackRegistered = false;
-    for (auto& callback : {callbacks...}) {
-      if (source.getType() == callback.first) {
-        source.registerCallback<MsgT>(map, callback.second);
-        callbackRegistered = true;
-      }
+    if (source.getType() == callback.first) {
+      source.registerCallback(map, callback.second);
+      callbackRegistered = true;
     }
+    
     if (not callbackRegistered) {
       RCLCPP_WARN(node_->get_logger(), "The configuration contains input sources of an unknown type: %s", source.getType().c_str());
       RCLCPP_WARN(node_->get_logger(), "Available types are:");
-      for (auto& callback : {callbacks...}) {
-        RCLCPP_WARN(node_->get_logger(), "- %s", callback.first);
-      }
+      RCLCPP_WARN(node_->get_logger(), "- %s", callback.first);
+      
       return false;
     }
   }

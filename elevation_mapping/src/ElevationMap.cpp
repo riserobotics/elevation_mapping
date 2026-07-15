@@ -12,6 +12,7 @@
 #include <grid_map_msgs/msg/grid_map.hpp>
 #include "rclcpp/rclcpp.hpp"
 #include <Eigen/Dense>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 #include "elevation_mapping/ElevationMap.hpp"
 #include "elevation_mapping/ElevationMapFunctors.hpp"

@@ -17,11 +17,12 @@
 #include <pcl/filters/voxel_grid.h>
 #include <pcl/point_cloud.h>
 #include <pcl_conversions/pcl_conversions.h>
-#include <boost/bind.hpp>
+#include <boost/bind/bind.hpp>
 #include <boost/thread/recursive_mutex.hpp>
 #include <grid_map_ros/grid_map_ros.hpp>
 #include <kindr/Core>
 #include <kindr_ros/kindr_ros.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 #include "elevation_mapping/ElevationMap.hpp"
 #include "elevation_mapping/ElevationMapping.hpp"
@@ -31,6 +32,7 @@
 #include "elevation_mapping/sensor_processors/StereoSensorProcessor.hpp"
 #include "elevation_mapping/sensor_processors/StructuredLightSensorProcessor.hpp"
 
+using namespace boost::placeholders;
 
 namespace elevation_mapping {
 
@@ -75,8 +77,8 @@ void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_clo
         parameters.pointCloudTopic_, 1, [&](sensor_msgs::msg::PointCloud2::SharedPtr msg) { this->pointCloudCallback(msg, true, sensorProcessor_); });
   }
   if (configuredInputSources) {
-    inputSources_.registerCallbacks<sensor_msgs::msg::PointCloud2>(
-    *this, std::pair<const char*, Input::CallbackT<sensor_msgs::msg::PointCloud2>>{
+    inputSources_.registerCallbacks(
+    *this, std::pair<const char*, void (ElevationMapping::*)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&)>{
         "pointcloud", &ElevationMapping::pointCloudCallback});
   }
 
@@ -847,6 +849,7 @@ bool ElevationMapping::loadMapServiceCallback(std::shared_ptr<grid_map_msgs::srv
 }
 
 bool ElevationMapping::reloadParametersServiceCallback(std::shared_ptr<std_srvs::srv::Trigger::Request> request, std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
+  (void)request;
   Parameters fallbackParameters{parameters_.getData()};
 
   const bool success{readParameters(true)};

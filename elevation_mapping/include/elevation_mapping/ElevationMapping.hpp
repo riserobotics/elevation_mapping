@@ -57,7 +57,7 @@ class ElevationMapping : public rclcpp::Node {
   /*!
    * Destructor.
    */
-  virtual ~ElevationMapping();
+  //virtual ~ElevationMapping();
 
   /*!
    * Callback function for new data to be added to the elevation map.

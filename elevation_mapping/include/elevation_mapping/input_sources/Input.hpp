@@ -15,6 +15,8 @@
 #include "elevation_mapping/ThreadSafeDataWrapper.hpp"
 #include "elevation_mapping/sensor_processors/SensorProcessorBase.hpp"
 
+#include <sensor_msgs/msg/point_cloud2.hpp>
+
 namespace elevation_mapping {
 class ElevationMapping;  // Forward declare to avoid cyclic import dependency.
 
@@ -24,8 +26,7 @@ class ElevationMapping;  // Forward declare to avoid cyclic import dependency.
  */
 class Input {
  public:
-  template <typename MsgT>
-  using CallbackT = void (ElevationMapping::*)(typename MsgT::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&);
+  // using CallbackT = void (ElevationMapping::*)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&);
 
   /**
    * @brief Constructor.
@@ -57,8 +58,7 @@ class Input {
    * @param callback The callback to use for incoming data.
    * @tparam MsgT The message types of the callback.
    */
-  template <typename MsgT>
-  void registerCallback(ElevationMapping& map, CallbackT<MsgT> callback);
+  void registerCallback(ElevationMapping& map, void (ElevationMapping::*callback)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&));
 
   /**
    * @return The topic (as absolute path, with renames) that this input
@@ -104,12 +104,17 @@ class Input {
   ThreadSafeDataWrapper<Parameters> parameters_;
 };
 
-template <typename MsgT>
-void Input::registerCallback(ElevationMapping& map, CallbackT<MsgT> callback) {
+inline void Input::registerCallback(ElevationMapping& map, void (ElevationMapping::*callback)(sensor_msgs::msg::PointCloud2::ConstSharedPtr, bool, const SensorProcessorBase::Ptr&) ) {
   const Parameters parameters{parameters_.getData()};
-  subscriber_ = node_->create_subscription<MsgT>(
+  const bool publishOnUpdate = parameters.publishOnUpdate_;
+  subscriber_ = node_->create_subscription<sensor_msgs::msg::PointCloud2>(
       parameters.topic_, parameters.queueSize_,
-      std::bind(callback, std::ref(map), std::placeholders::_1, parameters.publishOnUpdate_, std::ref(sensorProcessor_)));
+      [this, &map, callback, publishOnUpdate](sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) {
+        (map.*callback)(
+            std::move(msg),
+            publishOnUpdate,
+            sensorProcessor_);
+      });
   RCLCPP_INFO(node_->get_logger(), "Subscribing to %s: %s, queue_size: %i.", parameters.type_.c_str(), parameters.topic_.c_str(), parameters.queueSize_);
 }
 

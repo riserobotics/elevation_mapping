@@ -6,6 +6,10 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Surpress warnings from PCL library
+if(POLICY CMP0144)
+  cmake_policy(SET CMP0144 NEW)
+endif()
 
 find_package(ament_cmake REQUIRED)
 

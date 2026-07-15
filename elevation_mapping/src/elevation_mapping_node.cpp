@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
   rclcpp::NodeOptions options;
   options.automatically_declare_parameters_from_overrides(true);
 
-  std::shared_ptr<elevation_mapping::ElevationMapping> node = std::make_shared<elevation_mapping::ElevationMapping>();
+  std::shared_ptr<elevation_mapping::ElevationMapping> node = std::make_shared<elevation_mapping::ElevationMapping>(options);
   rclcpp::executors::MultiThreadedExecutor executor;
   executor.add_node(node);
   executor.spin();
