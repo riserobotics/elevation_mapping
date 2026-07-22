@@ -37,10 +37,18 @@ SensorProcessorBase::SensorProcessorBase(rclcpp::Node* node, std::string input_n
   transformationSensorToMap_.setIdentity();
   generalParameters_ = generalConfig;
 
+  if (!node_->has_parameter(input_name_ + "sensor_processor/ignore_points_above")) {
   node_->declare_parameter<double>(input_name_ + "sensor_processor/ignore_points_above", std::numeric_limits<double>::infinity());
-  node_->declare_parameter<double>(input_name_ + "sensor_processor/ignore_points_below", std::numeric_limits<double>::infinity());
-  node_->declare_parameter<double>(input_name_ + "sensor_processor/apply_voxelgrid_filter", false);
-  node_->declare_parameter<double>(input_name_ + "sensor_processor/voxelgrid_filter_size", 0.0);
+  }
+  if (!node_->has_parameter(input_name_ + "sensor_processor/ignore_points_below")) {
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/ignore_points_below", std::numeric_limits<double>::infinity());
+  }
+  if (!node_->has_parameter(input_name_ + "sensor_processor/apply_voxelgrid_filter")) {
+    node_->declare_parameter<bool>(input_name_ + "sensor_processor/apply_voxelgrid_filter", false);
+  }
+  if (!node_->has_parameter(input_name_ + "sensor_processor/voxelgrid_filter_size")) {
+    node_->declare_parameter<double>(input_name_ + "sensor_processor/voxelgrid_filter_size", 0.0);
+  }
 
   RCLCPP_DEBUG(node_->get_logger(),
       "Sensor processor general parameters are:"

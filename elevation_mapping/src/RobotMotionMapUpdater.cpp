@@ -19,7 +19,9 @@ RobotMotionMapUpdater::RobotMotionMapUpdater(rclcpp::Node* node) : node_(node), 
   previousUpdateTime_ = node->now();
   // TODO(max): How to initialize previousRobotPose_?
 
-  node_->declare_parameter<double>("robot_motion_map_update/covariance_scale", 1.0);
+  if (!node_->has_parameter("robot_motion_map_update/covariance_scale")) {
+    node_->declare_parameter<double>("robot_motion_map_update/covariance_scale", 1.0);
+  }
 }
 
 RobotMotionMapUpdater::~RobotMotionMapUpdater() = default;

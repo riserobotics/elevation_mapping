@@ -39,7 +39,12 @@ ElevationMap::ElevationMap(rclcpp::Node* node)
       rawMap_({"elevation", "variance", "horizontal_variance_x", "horizontal_variance_y", "horizontal_variance_xy", "color", "time",
                "dynamic_time", "lowest_scan_point", "sensor_x_at_lowest_scan", "sensor_y_at_lowest_scan", "sensor_z_at_lowest_scan"}),
       fusedMap_({"elevation", "upper_bound", "lower_bound", "color"}),
-      postprocessorPool_(node_->declare_parameter<int>("postprocessor_num_threads", 1), node_),
+      postprocessorPool_(
+        (node->has_parameter("postprocessor_num_threads"))
+        ? node_->get_parameter("postprocessor_num_threads").as_int()
+        : node_->declare_parameter<int>("postprocessor_num_threads", 1),
+        node_
+      ),
       hasUnderlyingMap_(false) {}
 
 ElevationMap::~ElevationMap() = default;
@@ -609,13 +614,13 @@ void ElevationMap::setFusedGridMap(const grid_map::GridMap& map) {
   fusedMap_ = map;
 }
 
-rclcpp::Time ElevationMap::getTimeOfLastUpdate() {
-  return rclcpp::Time(rawMap_.getTimestamp());
+rclcpp::Time ElevationMap::getTimeOfLastUpdate(rcl_clock_type_t clockType) {
+  return rclcpp::Time(rawMap_.getTimestamp(), clockType);
 }
 
-rclcpp::Time ElevationMap::getTimeOfLastFusion() {
+rclcpp::Time ElevationMap::getTimeOfLastFusion(rcl_clock_type_t clockType) {
   boost::recursive_mutex::scoped_lock scopedLock(fusedMapMutex_);
-  return rclcpp::Time(fusedMap_.getTimestamp());
+  return rclcpp::Time(fusedMap_.getTimestamp(), clockType);
 }
 
 const kindr::HomTransformQuatD& ElevationMap::getPose() {

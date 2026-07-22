@@ -35,8 +35,12 @@ PostprocessingPipelineFunctor::PostprocessingPipelineFunctor(rclcpp::Node* node)
 PostprocessingPipelineFunctor::~PostprocessingPipelineFunctor() = default;
 
 void PostprocessingPipelineFunctor::declareParameters() {
-  node_->declare_parameter("output_topic", std::string("elevation_map_raw"));
-  node_->declare_parameter("postprocessor_pipeline_name", std::string("postprocessor_pipeline"));
+  if (!node_->has_parameter("elevation_map_raw")) {
+    node_->declare_parameter("output_topic", std::string("elevation_map_raw"));
+  }
+  if (!node_->has_parameter("postprocessor_pipeline_name")) {
+    node_->declare_parameter("postprocessor_pipeline_name", std::string("postprocessor_pipeline"));
+  }
 }
 
 void PostprocessingPipelineFunctor::readParameters() {

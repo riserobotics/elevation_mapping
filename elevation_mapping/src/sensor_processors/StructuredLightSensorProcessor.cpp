@@ -25,25 +25,57 @@ namespace elevation_mapping {
 
 StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters)
   : SensorProcessorBase(node, input_name, generalParameters), input_name_(input_name + "/") {
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_a", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_b", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_c", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_d", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_e", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
-    node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+    if (!node_->has_parameter(input_name_ + "sensor_processor/normal_factor_a")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_a", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/normal_factor_b")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_b", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/normal_factor_c")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_c", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/normal_factor_d")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_d", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/normal_factor_e")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/normal_factor_e", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/lateral_factor")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/lateral_factor", 0.0);
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/cutoff_min_depth")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    }
+    if (!node_->has_parameter(input_name_ + "sensor_processor/cutoff_max_depth")) {
+      node_->declare_parameter<double>(input_name_ + "sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+    }
   }
 StructuredLightSensorProcessor::StructuredLightSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
   : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")) {
-    node_->declare_parameter<double>("sensor_processor/normal_factor_a", 0.0);
-    node_->declare_parameter<double>("sensor_processor/normal_factor_b", 0.0);
-    node_->declare_parameter<double>("sensor_processor/normal_factor_c", 0.0);
-    node_->declare_parameter<double>("sensor_processor/normal_factor_d", 0.0);
-    node_->declare_parameter<double>("sensor_processor/normal_factor_e", 0.0);
-    node_->declare_parameter<double>("sensor_processor/lateral_factor", 0.0);
-    node_->declare_parameter<double>("sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
-    node_->declare_parameter<double>("sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+    if (!node_->has_parameter("sensor_processor/normal_factor_a")) {
+      node_->declare_parameter<double>("sensor_processor/normal_factor_a", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/normal_factor_b")) {
+      node_->declare_parameter<double>("sensor_processor/normal_factor_b", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/normal_factor_c")) {
+      node_->declare_parameter<double>("sensor_processor/normal_factor_c", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/normal_factor_d")) {
+      node_->declare_parameter<double>("sensor_processor/normal_factor_d", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/normal_factor_e")) {
+      node_->declare_parameter<double>("sensor_processor/normal_factor_e", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/lateral_factor")) {
+      node_->declare_parameter<double>("sensor_processor/lateral_factor", 0.0);
+    }
+    if (!node_->has_parameter("sensor_processor/cutoff_min_depth")) {
+      node_->declare_parameter<double>("sensor_processor/cutoff_min_depth", std::numeric_limits<double>::min());
+    }
+    if (!node_->has_parameter("sensor_processor/cutoff_max_depth")) {
+      node_->declare_parameter<double>("sensor_processor/cutoff_max_depth", std::numeric_limits<double>::max());
+    }
   }
 
 StructuredLightSensorProcessor::~StructuredLightSensorProcessor() = default;

@@ -62,6 +62,8 @@ ElevationMapping::ElevationMapping(const rclcpp::NodeOptions & options)
 
   initialize();
 
+  lastPointCloudUpdateTime_ = this->now();
+
   RCLCPP_INFO(this->get_logger(), "Successfully launched node.");
 }
 
@@ -200,52 +202,130 @@ void ElevationMapping::setupTimers() {
 }*/
 
 void ElevationMapping::declareParameters() {
-  this->declare_parameter<std::string>("point_cloud_topic", std::string("/points"));
-  this->declare_parameter<std::string>("robot_pose_with_covariance_topic", std::string("/pose"));
-  this->declare_parameter<std::string>("track_point_frame_id", std::string("/robot"));
-  this->declare_parameter<double>("track_point_x", 0.0);
-  this->declare_parameter<double>("track_point_y", 0.0);
-  this->declare_parameter<double>("track_point_z", 0.0);
-  this->declare_parameter<int64_t>("robot_pose_cache_size", 200);
-  this->declare_parameter<double>("min_update_rate", 2.0);
-  this->declare_parameter<double>("time_tolerance", 0.0);
-  this->declare_parameter<double>("fused_publishing_rate", 1.0);
-  this->declare_parameter<double>("visibility_cleanup_rate", 1.0);
+  // Deprecated, replaced by input manager
+  //if (!this->has_parameter("point_cloud_topic")) {
+  //  this->declare_parameter<std::string>("point_cloud_topic", std::string("/points"));
+  //}
+  if (!this->has_parameter("robot_pose_with_covariance_topic")) {
+    this->declare_parameter<std::string>("robot_pose_with_covariance_topic", std::string("/pose"));
+  }
+  if (!this->has_parameter("track_point_frame_id")) {
+    this->declare_parameter<std::string>("track_point_frame_id", std::string("/robot"));
+  }
+  if (!this->has_parameter("track_point_x")) {
+    this->declare_parameter<double>("track_point_x", 0.0);
+  }
+  if (!this->has_parameter("track_point_y")) {
+    this->declare_parameter<double>("track_point_y", 0.0);
+  }
+  if (!this->has_parameter("track_point_z")) {
+    this->declare_parameter<double>("track_point_z", 0.0);
+  }
+  if (!this->has_parameter("robot_pose_cache_size")) {
+    this->declare_parameter<int64_t>("robot_pose_cache_size", 200);
+  }
+  if (!this->has_parameter("min_update_rate")) {
+    this->declare_parameter<double>("min_update_rate", 2.0);
+  }
+  if (!this->has_parameter("time_tolerance")) {
+    this->declare_parameter<double>("time_tolerance", 0.0);
+  }
+  if (!this->has_parameter("fused_map_publishing_rate")) {
+    this->declare_parameter<double>("fused_map_publishing_rate", 1.0);
+  }
+  if (!this->has_parameter("visibility_cleanup_rate")) {
+    this->declare_parameter<double>("visibility_cleanup_rate", 1.0);
+  }
 
-  this->declare_parameter<std::string>("map_frame_id", std::string("/map"));
-  this->declare_parameter<double>("length_in_x", 1.5);
-  this->declare_parameter<double>("length_in_y", 1.5);
-  this->declare_parameter<double>("position_x", 0.0);
-  this->declare_parameter<double>("position_y", 0.0);
-  this->declare_parameter<double>("resolution", 0.1);
+  if (!this->has_parameter("map_frame_id")) {
+    this->declare_parameter<std::string>("map_frame_id", std::string("/map"));
+  }
+  if (!this->has_parameter("length_in_x")) {
+    this->declare_parameter<double>("length_in_x", 1.5);
+  }
+  if (!this->has_parameter("length_in_y")) {
+    this->declare_parameter<double>("length_in_y", 1.5);
+  }
+  if (!this->has_parameter("position_x")) {
+    this->declare_parameter<double>("position_x", 0.0);
+  }
+  if (!this->has_parameter("position_y")) {
+    this->declare_parameter<double>("position_y", 0.0);
+  }
+  if (!this->has_parameter("resolution")) {
+    this->declare_parameter<double>("resolution", 0.1);
+  }
 
-  this->declare_parameter<double>("min_variance", pow(0.003, 2));
-  this->declare_parameter<double>("max_variance", pow(0.03, 2));
-  this->declare_parameter<double>("mahalanobis_distance_threshold", 2.5);
-  this->declare_parameter<double>("multi_height_noise", pow(0.003, 2));
-  this->declare_parameter<double>("min_horizontal_variance", pow(0.01 / 2.0, 2));
-  this->declare_parameter<double>("max_horizontal_variance", 0.5);
-  this->declare_parameter<std::string>("underlying_map_topic", std::string());
-  this->declare_parameter<bool>("enable_visibility_cleanup", true);
-  this->declare_parameter<bool>("enable_continuous_cleanup", false);
-  this->declare_parameter<double>("scanning_duration", 1.0);
-  this->declare_parameter<double>("increase_height_alpha", 0.0);
-  this->declare_parameter<std::string>("masked_replace_service_mask_layer_name", std::string("mask"));
+  if (!this->has_parameter("min_variance")) {
+    this->declare_parameter<double>("min_variance", pow(0.003, 2));
+  }
+  if (!this->has_parameter("max_variance")) {
+    this->declare_parameter<double>("max_variance", pow(0.03, 2));
+  }
+  if (!this->has_parameter("mahalanobis_distance_threshold")) {
+    this->declare_parameter<double>("mahalanobis_distance_threshold", 2.5);
+  }
+  if (!this->has_parameter("multi_height_noise")) {
+    this->declare_parameter<double>("multi_height_noise", pow(0.003, 2));
+  }
+  if (!this->has_parameter("min_horizontal_variance")) {
+    this->declare_parameter<double>("min_horizontal_variance", pow(0.01 / 2.0, 2));
+  }
+  if (!this->has_parameter("max_horizontal_variance")) {
+    this->declare_parameter<double>("max_horizontal_variance", 0.5);
+  }
+  if (!this->has_parameter("underlying_map_topic")) {
+    this->declare_parameter<std::string>("underlying_map_topic", std::string());
+  }
+  if (!this->has_parameter("enable_visibility_cleanup")) {
+    this->declare_parameter<bool>("enable_visibility_cleanup", true);
+  }
+  if (!this->has_parameter("enable_continuous_cleanup")) {
+    this->declare_parameter<bool>("enable_continuous_cleanup", false);
+  }
+  if (!this->has_parameter("scanning_duration")) {
+    this->declare_parameter<double>("scanning_duration", 1.0);
+  }
+  if (!this->has_parameter("increase_height_alpha")) {
+    this->declare_parameter<double>("increase_height_alpha", 0.0);
+  }
+  if (!this->has_parameter("masked_replace_service_mask_layer_name")) {
+    this->declare_parameter<std::string>("masked_replace_service_mask_layer_name", std::string("mask"));
+  }
 
-  this->declare_parameter<bool>("initialize_elevation_map", false);
-  this->declare_parameter<int64_t>("initialization_method", 0);
-  this->declare_parameter<double>("length_in_x_init_submap", 1.2);
-  this->declare_parameter<double>("length_in_y_init_submap", 1.8);
-  this->declare_parameter<double>("init_submap_height_offset", 0.0);
-  this->declare_parameter<double>("init_submap_variance", 0.01);
-  this->declare_parameter<std::string>("target_frame_init_submap", std::string("/footprint"));
+  if (!this->has_parameter("initialize_elevation_map")) {
+    this->declare_parameter<bool>("initialize_elevation_map", false);
+  }
+  if (!this->has_parameter("initialization_method")) {
+    this->declare_parameter<int64_t>("initialization_method", 0);
+  }
+  if (!this->has_parameter("length_in_x_init_submap")) {
+    this->declare_parameter<double>("length_in_x_init_submap", 1.2);
+  }
+  if (!this->has_parameter("length_in_y_init_submap")) {
+    this->declare_parameter<double>("length_in_y_init_submap", 1.8);
+  }
+  if (!this->has_parameter("init_submap_height_offset")) {
+    this->declare_parameter<double>("init_submap_height_offset", 0.0);
+  }
+  if (!this->has_parameter("init_submap_variance")) {
+    this->declare_parameter<double>("init_submap_variance", 0.01);
+  }
+  if (!this->has_parameter("target_frame_init_submap")) {
+    this->declare_parameter<std::string>("target_frame_init_submap", std::string("/footprint"));
+  }
 
   // Deprecated, use input_sources instead
   //this->declare_parameter<std::string>("sensor_processor/type", std::string("structured_light"));
 
-  this->declare_parameter<std::string>("robot_base_frame_id", std::string("/robot"));
+  if (!this->has_parameter("robot_base_frame_id")) {
+    this->declare_parameter<std::string>("robot_base_frame_id", std::string("/robot"));
+  }
 
-  this->declare_parameter<int64_t>("postprocessor_num_threads", 1);
+  if (!this->has_parameter("postprocessor_num_threads")) {
+    this->declare_parameter<int64_t>("postprocessor_num_threads", 1);
+  }
+
 }
 
 bool ElevationMapping::readParameters(bool reload) {
@@ -274,7 +354,7 @@ bool ElevationMapping::readParameters(bool reload) {
   } else {
     parameters.maxNoUpdateDuration_ = rclcpp::Duration::from_seconds(1.0 / minUpdateRate);
   }
-  assert(!(parameters.maxNoUpdateDuration_ > rclcpp::Duration::from_seconds(0.0)));
+  assert(parameters.maxNoUpdateDuration_ > rclcpp::Duration::from_seconds(0.0));
   
   double timeTolerance = this->get_parameter("time_tolerance").as_double();
   parameters.timeTolerance_ = rclcpp::Duration::from_seconds(timeTolerance);
@@ -342,10 +422,11 @@ bool ElevationMapping::readParameters(bool reload) {
   this->get_parameter("target_frame_init_submap", parameters.targetFrameInitSubmap_);
   
   // SensorProcessor parameters. Deprecated, use the sensorProcessor from within input sources instead!
-  std::string sensorType = this->get_parameter("sensor_processor/type").as_string();
+  //std::string sensorType = this->get_parameter("sensor_processor/type").as_string();
 
   SensorProcessorBase::GeneralParameters generalSensorProcessorConfig{this->get_parameter("robot_base_frame_id").as_string(), parameters.mapFrameId_};
   
+  /* Deprecated, implemented by input manager
   if (sensorType == "structured_light") {
     sensorProcessor_ = std::make_unique<StructuredLightSensorProcessor>(this, generalSensorProcessorConfig);
   } else if (sensorType == "stereo") {
@@ -359,7 +440,7 @@ bool ElevationMapping::readParameters(bool reload) {
   }
   if (!sensorProcessor_->readParameters()) {
     return false;
-  }
+  }*/
   if (!robotMotionMapUpdater_.readParameters()) {
     return false;
   }
@@ -372,9 +453,17 @@ bool ElevationMapping::initialize() {
   //fusionServiceThread_ = boost::thread(&ElevationMapping::runFusionServiceThread, this);
   //ros::Duration(1.0).sleep();  // Need this to get the TF caches fill up.
   resetMapUpdateTimer();
-  fusedMapPublishTimer_->reset();
+  if (fusedMapPublishTimer_) {
+    fusedMapPublishTimer_->reset();
+  } else {
+    RCLCPP_ERROR(this->get_logger(), "fusedMapPublishTimer_ is not being initialised.");
+  }
   //visibilityCleanupThread_ = boost::thread([this] { visibilityCleanupThread(); });
-  visibilityCleanupTimer_->reset();
+  if (visibilityCleanupTimer_) {
+    visibilityCleanupTimer_->reset();
+  } else {
+    RCLCPP_ERROR(this->get_logger(), "visibilityCleanupTimer_ is not being initialised.");
+  }
   initializeElevationMap();
   return true;
 }
@@ -437,7 +526,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
 
   PointCloudType::Ptr pointCloud(new PointCloudType);
   pcl::fromPCLPointCloud2(pcl_pc, *pointCloud);
-  lastPointCloudUpdateTime_ = rclcpp::Time(1000 * pointCloud->header.stamp);
+  lastPointCloudUpdateTime_ = rclcpp::Time(1000 * pointCloud->header.stamp, this->get_clock()->get_clock_type());
 
   RCLCPP_DEBUG(this->get_logger(), "ElevationMap received a point cloud (%i points) for elevation mapping.", static_cast<int>(pointCloud->size()));
 
@@ -524,8 +613,7 @@ void ElevationMapping::mapUpdateTimerCallback() {
   }
 
   rclcpp::Time time = this->now();
-  if ((lastPointCloudUpdateTime_ - time) <=
-      parameters.maxNoUpdateDuration_) {  // there were updates from sensordata, no need to force an update.
+  if ((lastPointCloudUpdateTime_ - time) <= parameters.maxNoUpdateDuration_) {  // there were updates from sensordata, no need to force an update.
     return;
   }
   RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Elevation map is updated without data from the sensor. (Warning message is throttled, 5s.)");
@@ -564,7 +652,7 @@ void ElevationMapping::publishFusedMapCallback() {
 void ElevationMapping::visibilityCleanupCallback() {
   RCLCPP_DEBUG(this->get_logger(), "Elevation map is running visibility cleanup.");
   // Copy constructors for thread-safety.
-  map_.visibilityCleanup(rclcpp::Time(lastPointCloudUpdateTime_));
+  map_.visibilityCleanup(rclcpp::Time(lastPointCloudUpdateTime_, this->get_clock()->get_clock_type()));
 }
 
 bool ElevationMapping::fuseEntireMapServiceCallback(std::shared_ptr<std_srvs::srv::Empty::Request> /*unused*/, std::shared_ptr<std_srvs::srv::Empty::Response> /*unused*/) {
@@ -587,12 +675,12 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
 
   RCLCPP_DEBUG(this->get_logger(), "Updating map with latest prediction from time %f.", robotPoseCache_.getLatestTime().seconds());
 
-  if (time + parameters.timeTolerance_ < map_.getTimeOfLastUpdate()) {
-    RCLCPP_ERROR(this->get_logger(), "Requested update with time stamp %f, but time of last update was %f.", time.seconds(), map_.getTimeOfLastUpdate().seconds());
+  if (time + parameters.timeTolerance_ < map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type())) {
+    RCLCPP_ERROR(this->get_logger(), "Requested update with time stamp %f, but time of last update was %f.", time.seconds(), map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type()).seconds());
     return false;
-  } else if (time < map_.getTimeOfLastUpdate()) {
+  } else if (time < map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type())) {
     RCLCPP_DEBUG(this->get_logger(), "Requested update with time stamp %f, but time of last update was %f. Ignoring update.", time.seconds(),
-              map_.getTimeOfLastUpdate().seconds());
+              map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type()).seconds());
     return true;
   }
 
@@ -627,7 +715,7 @@ bool ElevationMapping::updateMapLocation() {
 
   geometry_msgs::msg::PointStamped trackPoint;
   trackPoint.header.frame_id = parameters.trackPointFrameId_;
-  trackPoint.header.stamp = rclcpp::Time(0);
+  trackPoint.header.stamp = rclcpp::Time(0, 0, this->get_clock()->get_clock_type());
   kindr_ros::convertToRosGeometryMsg(parameters.trackPoint_, trackPoint.point);
   geometry_msgs::msg::PointStamped trackPointTransformed;
 
@@ -668,7 +756,7 @@ bool ElevationMapping::getFusedSubmapServiceCallback(std::shared_ptr<grid_map_ms
     response->map = *grid_map::GridMapRosConverter::toMessage(subMap);
   }
 
-  RCLCPP_DEBUG(this->get_logger(), "Elevation submap responded with timestamp %f.", map_.getTimeOfLastFusion().seconds());
+  RCLCPP_DEBUG(this->get_logger(), "Elevation submap responded with timestamp %f.", map_.getTimeOfLastFusion(this->get_clock()->get_clock_type()).seconds());
   return isSuccess;
 }
 
@@ -868,7 +956,7 @@ bool ElevationMapping::reloadParametersServiceCallback(std::shared_ptr<std_srvs:
 void ElevationMapping::resetMapUpdateTimer() {
   const Parameters parameters{parameters_.getData()};
   mapUpdateTimer_->cancel();
-  rclcpp::Duration periodSinceLastUpdate = this->now() - map_.getTimeOfLastUpdate();
+  rclcpp::Duration periodSinceLastUpdate = this->now() - map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type());
   if (periodSinceLastUpdate > parameters.maxNoUpdateDuration_) {
     periodSinceLastUpdate = rclcpp::Duration::from_seconds(0.0);
   }

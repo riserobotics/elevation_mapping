@@ -29,16 +29,28 @@ namespace elevation_mapping {
 
 LaserSensorProcessor::LaserSensorProcessor(rclcpp::Node* node, std::string input_name, const SensorProcessorBase::GeneralParameters& generalParameters)
     : SensorProcessorBase(node, input_name, generalParameters), input_name_(input_name + "/") {
-      node->declare_parameter<double>(input_name_ + "sensor_processor/min_radius", 0.0);
-      node->declare_parameter<double>(input_name_ + "sensor_processor/beam_angle", 0.0);
-      node->declare_parameter<double>(input_name_ + "sensor_processor/beam_constant", 0.0);
+      if (!node_->has_parameter(input_name_ + "sensor_processor/min_radius")) {
+        node->declare_parameter<double>(input_name_ + "sensor_processor/min_radius", 0.0);
+      }
+      if (!node_->has_parameter(input_name_ + "sensor_processor/beam_angle")) {
+        node->declare_parameter<double>(input_name_ + "sensor_processor/beam_angle", 0.0);
+      }
+      if (!node_->has_parameter(input_name_ + "sensor_processor/beam_constant")) {
+        node->declare_parameter<double>(input_name_ + "sensor_processor/beam_constant", 0.0);
+      }
     }
 
 LaserSensorProcessor::LaserSensorProcessor(rclcpp::Node* node, const SensorProcessorBase::GeneralParameters& generalParameters)
     : SensorProcessorBase(node, std::string(""), generalParameters), input_name_(std::string("")) {
-      node->declare_parameter<double>("sensor_processor/min_radius", 0.0);
-      node->declare_parameter<double>("sensor_processor/beam_angle", 0.0);
-      node->declare_parameter<double>("sensor_processor/beam_constant", 0.0);
+      if (!node_->has_parameter("sensor_processor/min_radius")) {
+        node->declare_parameter<double>("sensor_processor/min_radius", 0.0);
+      }
+      if (!node_->has_parameter("sensor_processor/beam_angle")) {
+        node->declare_parameter<double>("sensor_processor/beam_angle", 0.0);
+      }
+      if (!node_->has_parameter("sensor_processor/beam_constant")) {
+        node->declare_parameter<double>("sensor_processor/beam_constant", 0.0);
+      }
     }
 
 LaserSensorProcessor::~LaserSensorProcessor() = default;

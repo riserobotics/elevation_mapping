@@ -164,13 +164,13 @@ class ElevationMap {
    * Gets the time of last map update.
    * @return time of the last map update.
    */
-  rclcpp::Time getTimeOfLastUpdate();
+  rclcpp::Time getTimeOfLastUpdate(rcl_clock_type_t clockType);
 
   /*!
    * Gets the time of last map fusion.
    * @return time of the last map fusion.
    */
-  rclcpp::Time getTimeOfLastFusion();
+  rclcpp::Time getTimeOfLastFusion(rcl_clock_type_t clockType);
 
   /*!
    * Get the pose of the elevation map frame w.r.t. the inertial parent frame of the robot (e.g. world, map etc.).
