@@ -15,6 +15,7 @@
 
 // ROS
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
+#include <nav_msgs/msg/odometry.hpp>
 #include <message_filters/cache.h>
 #include <message_filters/subscriber.h>
 #include <rclcpp/rclcpp.hpp>
@@ -276,6 +277,7 @@ class ElevationMapping : public rclcpp::Node {
   //! ROS subscribers.
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointCloudSubscriber_;  //!< Deprecated, use input_source instead.
   message_filters::Subscriber<geometry_msgs::msg::PoseWithCovarianceStamped> robotPoseSubscriber_;
+  message_filters::Subscriber<nav_msgs::msg::Odometry> robotOdomSubscriber_;
 
   //! ROS service servers.
   rclcpp::Service<std_srvs::srv::Empty>::SharedPtr fusionTriggerService_;
@@ -297,6 +299,7 @@ class ElevationMapping : public rclcpp::Node {
 
   //! Cache for the robot pose messages.
   message_filters::Cache<geometry_msgs::msg::PoseWithCovarianceStamped> robotPoseCache_;
+  message_filters::Cache<nav_msgs::msg::Odometry> robotOdomCache_;
 
   //! TF listener and broadcaster.
   tf2_ros::Buffer tfBuffer_;
@@ -316,6 +319,8 @@ class ElevationMapping : public rclcpp::Node {
     //! ROS topics for subscriptions.
     std::string pointCloudTopic_;  //!< Deprecated, use input_source instead.
     std::string robotPoseTopic_;
+    std::string robotOdomTopic_;
+    bool usePoseTopic_;
 
     //! If true, robot motion updates are ignored.
     bool ignoreRobotMotionUpdates_{false};

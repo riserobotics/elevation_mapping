@@ -88,7 +88,13 @@ void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_clo
     robotPoseSubscriber_.subscribe(this, parameters.robotPoseTopic_, rclcpp::QoS(1).get_rmw_qos_profile());
     robotPoseCache_.connectInput(robotPoseSubscriber_);
     robotPoseCache_.setCacheSize(parameters.robotPoseCacheSize_);
-  } else {
+  } 
+  else if (!parameters.robotOdomTopic_.empty()) {
+    robotOdomSubscriber_.subscribe(this, parameters.robotOdomTopic_, rclcpp::QoS(1).get_rmw_qos_profile());
+    robotOdomCache_.connectInput(robotOdomSubscriber_);
+    robotOdomCache_.setCacheSize(parameters.robotPoseCacheSize_);
+  }
+  else {
     parameters.ignoreRobotMotionUpdates_ = true;
   }
 }
@@ -209,6 +215,9 @@ void ElevationMapping::declareParameters() {
   if (!this->has_parameter("robot_pose_with_covariance_topic")) {
     this->declare_parameter<std::string>("robot_pose_with_covariance_topic", std::string("/pose"));
   }
+  if (!this->has_parameter("robot_odom_topic")) {
+    this->declare_parameter<std::string>("robot_odom_topic", std::string(""));
+  }
   if (!this->has_parameter("track_point_frame_id")) {
     this->declare_parameter<std::string>("track_point_frame_id", std::string("/robot"));
   }
@@ -238,7 +247,7 @@ void ElevationMapping::declareParameters() {
   }
 
   if (!this->has_parameter("map_frame_id")) {
-    this->declare_parameter<std::string>("map_frame_id", std::string("/map"));
+    this->declare_parameter<std::string>("map_frame_id", std::string("map"));
   }
   if (!this->has_parameter("length_in_x")) {
     this->declare_parameter<double>("length_in_x", 1.5);
@@ -339,6 +348,13 @@ bool ElevationMapping::readParameters(bool reload) {
   //nodeHandle_.param("point_cloud_topic", parameters.pointCloudTopic_, std::string("/points"));
   
   this->get_parameter("robot_pose_with_covariance_topic", parameters.robotPoseTopic_);
+  this->get_parameter("robot_odom_topic", parameters.robotOdomTopic_);
+  parameters.usePoseTopic_ = parameters.robotOdomTopic_ == "" ? true : false;
+  // If odom is used instead of pose, reset pose topic so it is not subscribed to
+  if(!parameters.usePoseTopic_) {
+    parameters.robotPoseTopic_ = std::string("");
+  }
+  
   this->get_parameter("track_point_frame_id", parameters.trackPointFrameId_);
   this->get_parameter("track_point_x", parameters.trackPoint_.x());
   this->get_parameter("track_point_y", parameters.trackPoint_.y());
@@ -505,7 +521,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
 
   // Check if point cloud has corresponding robot pose at the beginning
   if (!receivedFirstMatchingPointcloudAndPose_) {
-    const double oldestPoseTime = robotPoseCache_.getOldestTime().seconds();
+    const double oldestPoseTime = parameters.usePoseTopic_ ? robotPoseCache_.getOldestTime().seconds() : robotOdomCache_.getOldestTime().seconds();
     const double currentPointCloudTime = pointCloudMsg->header.stamp.sec;
 
     if (currentPointCloudTime < oldestPoseTime) {
@@ -533,7 +549,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
   // Get robot pose covariance matrix at timestamp of point cloud.
   Eigen::Matrix<double, 6, 6> robotPoseCovariance;
   robotPoseCovariance.setZero();
-  if (!parameters.ignoreRobotMotionUpdates_) {
+  if (parameters.usePoseTopic_) {
     std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage =
         robotPoseCache_.getElemBeforeTime(lastPointCloudUpdateTime_);
     if (!poseMessage) {
@@ -547,6 +563,22 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
       return;
     }
     robotPoseCovariance = Eigen::Map<const Eigen::MatrixXd>(poseMessage->pose.covariance.data(), 6, 6);
+  }
+  // Same as above but for Odom. TODO(): maybe extract this as a function and use templates to remove duplicate code
+  if (!parameters.ignoreRobotMotionUpdates_ && !parameters.usePoseTopic_) {
+    std::shared_ptr<nav_msgs::msg::Odometry const> odomMessage =
+        robotOdomCache_.getElemBeforeTime(lastPointCloudUpdateTime_);
+    if (!odomMessage) {
+      // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
+      if (robotOdomCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
+        RCLCPP_ERROR(this->get_logger(), "The oldest odom available is at %f, requested odom at %f", robotOdomCache_.getOldestTime().seconds(),
+                  lastPointCloudUpdateTime_.seconds());
+      } else {
+        RCLCPP_ERROR(this->get_logger(), "Could not get odom information from robot for time %f. Buffer empty?", lastPointCloudUpdateTime_.seconds());
+      }
+      return;
+    }
+    robotPoseCovariance = Eigen::Map<const Eigen::MatrixXd>(odomMessage->pose.covariance.data(), 6, 6);
   }
 
   // Process point cloud.
@@ -673,7 +705,8 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
     return true;
   }
 
-  RCLCPP_DEBUG(this->get_logger(), "Updating map with latest prediction from time %f.", robotPoseCache_.getLatestTime().seconds());
+  RCLCPP_DEBUG(this->get_logger(), "Updating map with latest prediction from time %f.",
+              parameters.usePoseTopic_ ? robotPoseCache_.getLatestTime().seconds() : robotOdomCache_.getLatestTime().seconds());
 
   if (time + parameters.timeTolerance_ < map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type())) {
     RCLCPP_ERROR(this->get_logger(), "Requested update with time stamp %f, but time of last update was %f.", time.seconds(), map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type()).seconds());
@@ -685,23 +718,41 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
   }
 
   // Get robot pose at requested time.
-  std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
-  if (!poseMessage) {
-    // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
-    if (robotPoseCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
-      RCLCPP_ERROR(this->get_logger(), "The oldest pose available is at %f, requested pose at %f", robotPoseCache_.getOldestTime().seconds(),
-                lastPointCloudUpdateTime_.seconds());
-    } else {
-      RCLCPP_ERROR(this->get_logger(), "Could not get pose information from robot for time %f. Buffer empty?", lastPointCloudUpdateTime_.seconds());
+  const geometry_msgs::msg::PoseWithCovariance * pose = nullptr;
+  if (parameters.usePoseTopic_) {
+    std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage = robotPoseCache_.getElemBeforeTime(time);
+    if (!poseMessage) {
+      // Tell the user that either for the timestamp no pose is available or that the buffer is possibly empty
+      if (robotPoseCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
+        RCLCPP_ERROR(this->get_logger(), "The oldest pose available is at %f, requested pose at %f", robotPoseCache_.getOldestTime().seconds(),
+                  lastPointCloudUpdateTime_.seconds());
+      } else {
+        RCLCPP_ERROR(this->get_logger(), "Could not get pose information from robot for time %f. Buffer empty?", lastPointCloudUpdateTime_.seconds());
+      }
+      return false;
     }
-    return false;
+    pose = &(poseMessage->pose);
+  }
+  else {
+    std::shared_ptr<nav_msgs::msg::Odometry const> odomMessage = robotOdomCache_.getElemBeforeTime(time);
+    if (!odomMessage) {
+      // Tell the user that either for the timestamp no odom is available or that the buffer is possibly empty
+      if (robotOdomCache_.getOldestTime().seconds() > lastPointCloudUpdateTime_.seconds()) {
+        RCLCPP_ERROR(this->get_logger(), "The oldest odom available is at %f, requested odom at %f", robotOdomCache_.getOldestTime().seconds(),
+                  lastPointCloudUpdateTime_.seconds());
+      } else {
+        RCLCPP_ERROR(this->get_logger(), "Could not get odom information from robot for time %f. Buffer empty?", lastPointCloudUpdateTime_.seconds());
+      }
+      return false;
+    }
+    pose = &(odomMessage->pose);
   }
 
   kindr::HomTransformQuatD robotPose;
-  kindr_ros::convertFromRosGeometryMsg(poseMessage->pose.pose, robotPose);
+  kindr_ros::convertFromRosGeometryMsg(pose->pose, robotPose);
   // Covariance is stored in row-major in ROS: http://docs.ros.org/api/geometry_msgs/html/msg/PoseWithCovariance.html
   Eigen::Matrix<double, 6, 6> robotPoseCovariance =
-      Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>>(poseMessage->pose.covariance.data(), 6, 6);
+      Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>>(pose->covariance.data(), 6, 6);
 
   // Compute map variance update from motion prediction.
   robotMotionMapUpdater_.update(map_, robotPose, robotPoseCovariance, time);
