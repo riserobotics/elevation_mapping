@@ -152,27 +152,31 @@ void ElevationMapping::setupTimers() {
       });
   mapUpdateTimer_->cancel(); // No autostart, only via start function call
 
-  if (!(parameters.fusedMapPublishTimerDuration_ > rclcpp::Duration::from_seconds(0.0))) {
+  if (parameters.fusedMapPublishTimerDuration_ > rclcpp::Duration::from_seconds(0.0)) {
+
     //ros::TimerOptions timerOptions = ros::TimerOptions(
     //    parameters.fusedMapPublishTimerDuration_, [this](auto&& PH1) { publishFusedMapCallback(PH1); }, &fusionServiceQueue_, false, false);
     //fusedMapPublishTimer_ = nodeHandle_.createTimer(timerOptions);
-    fusedMapPublishTimer_ = this->create_wall_timer(parameters.fusedMapPublishTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this]() {
+    RCLCPP_INFO(this->get_logger(), "Setting up fusedMapPublishTimer_.");
+    fusedMapPublishTimer_ = rclcpp::create_timer(this, this->get_clock(), parameters.fusedMapPublishTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this]() {
         publishFusedMapCallback();});
-    fusedMapPublishTimer_->cancel();   // No autostart, only via start function call
+    //fusedMapPublishTimer_->cancel();   // No autostart, only via start function call
   }
 
   // Multi-threading for visibility cleanup. Visibility clean-up does not help when continuous clean-up is enabled.
-  if (mapParameters.enableVisibilityCleanup_ && !(parameters.visibilityCleanupTimerDuration_ > rclcpp::Duration::from_seconds(0.0)) &&
+  if (mapParameters.enableVisibilityCleanup_ && parameters.visibilityCleanupTimerDuration_ > rclcpp::Duration::from_seconds(0.0) &&
       !mapParameters.enableContinuousCleanup_) {
     //ros::TimerOptions timerOptions = ros::TimerOptions(
     //    parameters.visibilityCleanupTimerDuration_, [this](auto&& PH1) { visibilityCleanupCallback(PH1); }, &visibilityCleanupQueue_, false,
     //    false);
     //visibilityCleanupTimer_ = nodeHandle_.createTimer(timerOptions);
+    RCLCPP_INFO(this->get_logger(), "Setting up visibilityCleanupTimer_.");
     visibilityCleanupGroup_ = this->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
-    visibilityCleanupTimer_ = this->create_wall_timer(parameters.visibilityCleanupTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this](){
-        visibilityCleanupCallback();},
-        visibilityCleanupGroup_);
-    visibilityCleanupTimer_->cancel();  // No autostart
+    visibilityCleanupTimer_ = rclcpp::create_timer(this, this->get_clock(), parameters.visibilityCleanupTimerDuration_.to_chrono<std::chrono::nanoseconds>(), [this](){
+        visibilityCleanupCallback();});
+        //,
+        //visibilityCleanupGroup_);
+    //visibilityCleanupTimer_->cancel();  // No autostart
   }
 }
 
@@ -539,7 +543,6 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
   // TODO(max): Double check with http://wiki.ros.org/hydro/Migration
   pcl::PCLPointCloud2 pcl_pc;
   pcl_conversions::toPCL(*pointCloudMsg, pcl_pc);
-
   PointCloudType::Ptr pointCloud(new PointCloudType);
   pcl::fromPCLPointCloud2(pcl_pc, *pointCloud);
   lastPointCloudUpdateTime_ = rclcpp::Time(1000 * pointCloud->header.stamp, this->get_clock()->get_clock_type());

@@ -108,51 +108,55 @@ bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
   try {
     const auto timeout = tf2::durationFromSec(1.0);
 
-  if (!tfBuffer_.canTransform(
-        generalParameters_.mapFrameId_,
-        sensorFrameId_,
-        timeStamp,
-        timeout)) {
-    return false;
-  }
-
-  geometry_msgs::msg::TransformStamped transformStamped;
-
-  transformStamped = tfBuffer_.lookupTransform(
-      generalParameters_.mapFrameId_,
-      sensorFrameId_,
-      timeStamp);
-
-  transformationSensorToMap_ = tf2::transformToEigen(transformStamped);
-
-  transformStamped = tfBuffer_.lookupTransform(
-      generalParameters_.robotBaseFrameId_,
-      sensorFrameId_,
-      timeStamp);
-
-  Eigen::Affine3d transform;
-  transform = tf2::transformToEigen(transformStamped);
-  rotationBaseToSensor_.setMatrix(transform.rotation().matrix());
-  translationBaseToSensorInBaseFrame_.toImplementation() = transform.translation();
-
-  transformStamped = tfBuffer_.lookupTransform(
-      generalParameters_.mapFrameId_,
-      generalParameters_.robotBaseFrameId_,
-      timeStamp);
-
-  transform = tf2::transformToEigen(transformStamped);
-  rotationMapToBase_.setMatrix(transform.rotation().matrix());
-  translationMapToBaseInMapFrame_.toImplementation() = transform.translation();
-
-  if (!firstTfAvailable_) {
-    firstTfAvailable_ = true;
-  }
-
-  return true;
-  } catch (tf2::TransformException& ex) {
-    if (!firstTfAvailable_) {
+    /*if (!tfBuffer_.canTransform(
+          generalParameters_.mapFrameId_,
+          sensorFrameId_,
+          timeStamp,
+          timeout)) {*/
+    if (!tfBuffer_.canTransform(
+          generalParameters_.mapFrameId_,
+          sensorFrameId_,
+          tf2::TimePointZero)) {  
       return false;
     }
+
+    geometry_msgs::msg::TransformStamped transformStamped;
+
+    transformStamped = tfBuffer_.lookupTransform(
+        generalParameters_.mapFrameId_,
+        sensorFrameId_,
+        tf2::TimePointZero); //timeStamp
+
+    transformationSensorToMap_ = tf2::transformToEigen(transformStamped);
+
+    transformStamped = tfBuffer_.lookupTransform(
+        generalParameters_.robotBaseFrameId_,
+        sensorFrameId_,
+        tf2::TimePointZero); //timeStamp
+
+    Eigen::Affine3d transform;
+    transform = tf2::transformToEigen(transformStamped);
+    rotationBaseToSensor_.setMatrix(transform.rotation().matrix());
+    translationBaseToSensorInBaseFrame_.toImplementation() = transform.translation();
+
+    transformStamped = tfBuffer_.lookupTransform(
+        generalParameters_.mapFrameId_,
+        generalParameters_.robotBaseFrameId_,
+        tf2::TimePointZero); //timeStamp
+
+    transform = tf2::transformToEigen(transformStamped);
+    rotationMapToBase_.setMatrix(transform.rotation().matrix());
+    translationMapToBaseInMapFrame_.toImplementation() = transform.translation();
+
+    if (!firstTfAvailable_) {
+      firstTfAvailable_ = true;
+    }
+
+    return true;
+  } catch (tf2::TransformException& ex) {
+    //if (!firstTfAvailable_) {
+    //  return false;
+    //}
     RCLCPP_ERROR(node_->get_logger(), "%s", ex.what());
     return false;
   }

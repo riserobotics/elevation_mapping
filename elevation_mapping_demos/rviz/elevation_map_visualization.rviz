@@ -91,7 +91,7 @@ Visualization Manager:
       Min Intensity: 0
       Name: Elevation Map
       Show Grid Lines: true
-      Topic: /elevation_mapping/elevation_map
+      Topic: /elevation_map
       Unreliable: false
       Use ColorMap: true
       Value: true

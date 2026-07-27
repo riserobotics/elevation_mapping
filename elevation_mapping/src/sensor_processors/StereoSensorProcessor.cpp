@@ -136,9 +136,9 @@ bool StereoSensorProcessor::computeVariances(const PointCloudType::ConstPtr poin
     // Compute sensor covariance matrix (Sigma_S) with sensor model.
     float varianceNormal =
         pow(parameters.sensorParameters_.at("depth_to_disparity_factor") / pow(disparity, 2), 2) *
-        ((parameters.sensorParameters_.at("p_5") * disparity + parameters.sensorParameters_.at("p_2")) *
-             sqrt(pow(parameters.sensorParameters_.at("p_3") * disparity + parameters.sensorParameters_.at("p_4") - getJ(i), 2) +
-                  pow(240 - getI(i), 2)) +
+        ((parameters.sensorParameters_.at("p_5") * disparity + parameters.sensorParameters_.at("p_2")) + // *
+             //sqrt(pow(parameters.sensorParameters_.at("p_3") * disparity + parameters.sensorParameters_.at("p_4") - getJ(i), 2) +
+             //     pow(240 - getI(i), 2)) +
          parameters.sensorParameters_.at("p_1"));
     float varianceLateral = pow(parameters.sensorParameters_.at("lateral_factor") * measurementDistance, 2);
     Eigen::Matrix3f sensorVariance = Eigen::Matrix3f::Zero();
