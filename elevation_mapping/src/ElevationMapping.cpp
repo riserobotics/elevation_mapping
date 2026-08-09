@@ -254,10 +254,10 @@ void ElevationMapping::declareParameters() {
     this->declare_parameter<std::string>("map_frame_id", std::string("map"));
   }
   if (!this->has_parameter("length_in_x")) {
-    this->declare_parameter<double>("length_in_x", 1.5);
+    this->declare_parameter<double>("length_in_x", 5);
   }
   if (!this->has_parameter("length_in_y")) {
-    this->declare_parameter<double>("length_in_y", 1.5);
+    this->declare_parameter<double>("length_in_y", 5);
   }
   if (!this->has_parameter("position_x")) {
     this->declare_parameter<double>("position_x", 0.0);
@@ -552,7 +552,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
   // Get robot pose covariance matrix at timestamp of point cloud.
   Eigen::Matrix<double, 6, 6> robotPoseCovariance;
   robotPoseCovariance.setZero();
-  if (parameters.usePoseTopic_) {
+  if (!parameters.ignoreRobotMotionUpdates_ && parameters.usePoseTopic_) {
     std::shared_ptr<geometry_msgs::msg::PoseWithCovarianceStamped const> poseMessage =
         robotPoseCache_.getElemBeforeTime(lastPointCloudUpdateTime_);
     if (!poseMessage) {
@@ -619,6 +619,8 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
   }
 
   // Add point cloud to elevation map.
+  // RISE-Niklas: point addition to map has been checked and is correct
+  RCLCPP_DEBUG(this->get_logger(), "Attempting to add pointcloud of size %d to map.", static_cast<int>(pointCloudProcessed->size()));
   if (!map_.add(pointCloudProcessed, measurementVariances, lastPointCloudUpdateTime_,
                 Eigen::Affine3d(sensorProcessor_->transformationSensorToMap_))) {
     RCLCPP_ERROR(this->get_logger(), "Adding point cloud to elevation map failed.");

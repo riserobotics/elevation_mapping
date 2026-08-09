@@ -75,6 +75,7 @@ void ElevationMap::setGeometry(const grid_map::Length& length, const double& res
   fusedMap_.setGeometry(length, resolution, position);
   RCLCPP_INFO_STREAM(node_->get_logger(), "Elevation map grid resized to " << rawMap_.getSize()(0) << " rows and " << rawMap_.getSize()(1) << " columns.");
 }
+
 bool ElevationMap::add(const PointCloudType::Ptr pointCloud, Eigen::VectorXf& pointCloudVariances, const rclcpp::Time& timestamp,
                        const Eigen::Affine3d& transformationSensorToMap) {
   const Parameters parameters{parameters_.getData()};
@@ -115,11 +116,16 @@ bool ElevationMap::add(const PointCloudType::Ptr pointCloud, Eigen::VectorXf& po
     basicLayers_.emplace_back(rawMap_.get(layer));
   }
 
+  unsigned int skipped = 0;
+  unsigned int unknown = 0;
+  unsigned int prop_set = 0;
+  unsigned int mahalanobi = 0;
   for (unsigned int i = 0; i < pointCloud->size(); ++i) {
     auto& point = pointCloud->points[i];
     grid_map::Index index;
     grid_map::Position position(point.x, point.y);  // NOLINT(cppcoreguidelines-pro-type-union-access)
     if (!rawMap_.getIndex(position, index)) {
+      skipped ++;
       continue;  // Skip this point if it does not lie within the elevation map.
     }
 
@@ -141,6 +147,7 @@ bool ElevationMap::add(const PointCloudType::Ptr pointCloud, Eigen::VectorXf& po
                                [&](Eigen::Ref<const grid_map::Matrix> layer) { return std::isfinite(layer(index(0), index(1))); });
     if (!isValid) {
       // No prior information in elevation map, use measurement.
+      unknown ++;
       elevation = point.z;  // NOLINT(cppcoreguidelines-pro-type-union-access)
       variance = pointVariance;
       horizontalVarianceX = parameters.minHorizontalVariance_;
@@ -165,6 +172,7 @@ bool ElevationMap::add(const PointCloudType::Ptr pointCloud, Eigen::VectorXf& po
       } else {
         variance += parameters.multiHeightNoise_;
       }
+      mahalanobi ++;
       continue;
     }
 
@@ -192,7 +200,12 @@ bool ElevationMap::add(const PointCloudType::Ptr pointCloud, Eigen::VectorXf& po
     horizontalVarianceX = parameters.minHorizontalVariance_;
     horizontalVarianceY = parameters.minHorizontalVariance_;
     horizontalVarianceXY = 0.0;
+    prop_set ++;
   }
+  RCLCPP_DEBUG(node_->get_logger(), "%d points have been skipped as they are outside of map.", skipped);
+  RCLCPP_DEBUG(node_->get_logger(), "%d points have not been previously known.", unknown);
+  RCLCPP_DEBUG(node_->get_logger(), "%d points are over the mahalanobi threshold.", mahalanobi);
+  RCLCPP_DEBUG(node_->get_logger(), "%d points have been added as intended.", prop_set);
 
   clean();
   rawMap_.setTimestamp(timestamp.nanoseconds());  // Point cloud stores time in microseconds.
