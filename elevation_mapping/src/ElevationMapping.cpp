@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <cassert>
+#include <sstream> // For debugging only
 
 #include <grid_map_msgs/msg/grid_map.hpp>
 #include <pcl/PCLPointCloud2.h>
@@ -65,6 +66,11 @@ ElevationMapping::ElevationMapping(const rclcpp::NodeOptions & options)
   lastPointCloudUpdateTime_ = this->now();
 
   RCLCPP_INFO(this->get_logger(), "Successfully launched node.");
+
+  //map_.getRawGridMap()["elevation"].setConstant(3.0);
+  //std::stringstream ss;
+  //ss << map_.getRawGridMap()["elevation"];
+  //RCLCPP_INFO(this->get_logger(),"After setting constant map:\n%s", ss.str().c_str());
 }
 
 void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_cloud_topic and input_sources configuration.
@@ -147,10 +153,8 @@ void ElevationMapping::setupTimers() {
   const Parameters parameters{parameters_.getData()};
   ElevationMap::Parameters mapParameters{map_.parameters_.getData()};
   mapUpdateTimer_ = this->create_wall_timer(parameters.maxNoUpdateDuration_.to_chrono<std::chrono::nanoseconds>(), [this]() {
-      mapUpdateTimer_->cancel(); // Stop future periodic executions (one-shot timer)
       this->mapUpdateTimerCallback();
       });
-  mapUpdateTimer_->cancel(); // No autostart, only via start function call
 
   if (parameters.fusedMapPublishTimerDuration_ > rclcpp::Duration::from_seconds(0.0)) {
 
@@ -628,6 +632,7 @@ void ElevationMapping::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSh
     return;
   }
 
+
   if (publishPointCloud) {
     // Publish elevation map.
     map_.postprocessAndPublishRawElevationMap();
@@ -650,7 +655,8 @@ void ElevationMapping::mapUpdateTimerCallback() {
   }
 
   rclcpp::Time time = this->now();
-  if ((lastPointCloudUpdateTime_ - time) <= parameters.maxNoUpdateDuration_) {  // there were updates from sensordata, no need to force an update.
+  if ((time - lastPointCloudUpdateTime_) <= parameters.maxNoUpdateDuration_) {  // there were updates from sensordata, no need to force an update.
+    RCLCPP_DEBUG(this->get_logger(), "mapUpdateTimerCallback skipped, as map was updated %f seconds ago.", (time - lastPointCloudUpdateTime_).seconds());
     return;
   }
   RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Elevation map is updated without data from the sensor. (Warning message is throttled, 5s.)");
@@ -710,8 +716,8 @@ bool ElevationMapping::updatePrediction(const rclcpp::Time& time) {
     return true;
   }
 
-  RCLCPP_DEBUG(this->get_logger(), "Updating map with latest prediction from time %f.",
-              parameters.usePoseTopic_ ? robotPoseCache_.getLatestTime().seconds() : robotOdomCache_.getLatestTime().seconds());
+  RCLCPP_DEBUG(this->get_logger(), "Updating map with latest prediction from time %f, for proceeding at time %f.",
+              parameters.usePoseTopic_ ? robotPoseCache_.getLatestTime().seconds() : robotOdomCache_.getLatestTime().seconds(),time.seconds());
 
   if (time + parameters.timeTolerance_ < map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type())) {
     RCLCPP_ERROR(this->get_logger(), "Requested update with time stamp %f, but time of last update was %f.", time.seconds(), map_.getTimeOfLastUpdate(this->get_clock()->get_clock_type()).seconds());
@@ -1017,7 +1023,6 @@ void ElevationMapping::resetMapUpdateTimer() {
     periodSinceLastUpdate = rclcpp::Duration::from_seconds(0.0);
   }
   mapUpdateTimer_ = this->create_wall_timer((parameters.maxNoUpdateDuration_ - periodSinceLastUpdate).to_chrono<std::chrono::nanoseconds>(), [this]() {
-      mapUpdateTimer_->cancel(); // Stop future periodic executions (one-shot timer)
       this->mapUpdateTimerCallback();
       });
 }

@@ -108,15 +108,15 @@ bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
   try {
     const auto timeout = tf2::durationFromSec(1.0);
 
-    /*if (!tfBuffer_.canTransform(
-          generalParameters_.mapFrameId_,
-          sensorFrameId_,
-          timeStamp,
-          timeout)) {*/
     if (!tfBuffer_.canTransform(
           generalParameters_.mapFrameId_,
           sensorFrameId_,
-          tf2::TimePointZero)) {  
+          timeStamp,
+          timeout)) {
+    /*if (!tfBuffer_.canTransform(
+          generalParameters_.mapFrameId_,
+          sensorFrameId_,
+          tf2::TimePointZero)) { */ 
       return false;
     }
 
@@ -125,14 +125,14 @@ bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
     transformStamped = tfBuffer_.lookupTransform(
         generalParameters_.mapFrameId_,
         sensorFrameId_,
-        tf2::TimePointZero); //timeStamp
+        timeStamp);
 
     transformationSensorToMap_ = tf2::transformToEigen(transformStamped);
 
     transformStamped = tfBuffer_.lookupTransform(
         generalParameters_.robotBaseFrameId_,
         sensorFrameId_,
-        tf2::TimePointZero); //timeStamp
+        timeStamp);
 
     Eigen::Affine3d transform;
     transform = tf2::transformToEigen(transformStamped);
@@ -142,7 +142,7 @@ bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
     transformStamped = tfBuffer_.lookupTransform(
         generalParameters_.mapFrameId_,
         generalParameters_.robotBaseFrameId_,
-        tf2::TimePointZero); //timeStamp
+        timeStamp);
 
     transform = tf2::transformToEigen(transformStamped);
     rotationMapToBase_.setMatrix(transform.rotation().matrix());
@@ -154,9 +154,10 @@ bool SensorProcessorBase::updateTransformations(const rclcpp::Time& timeStamp) {
 
     return true;
   } catch (tf2::TransformException& ex) {
-    //if (!firstTfAvailable_) {
-    //  return false;
-    //}
+    if (!firstTfAvailable_) {
+      RCLCPP_ERROR_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000, "Initial transform not known yet, skipping updateTransformations.");
+      return false;
+    }
     RCLCPP_ERROR(node_->get_logger(), "%s", ex.what());
     return false;
   }

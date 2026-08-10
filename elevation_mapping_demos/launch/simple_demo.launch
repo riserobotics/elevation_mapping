@@ -1,28 +1,73 @@
 <launch>
 
   <!-- Elevation mapping node -->
-  <node pkg="elevation_mapping" type="elevation_mapping" name="elevation_mapping" output="screen">
-    <rosparam command="load" file="$(find elevation_mapping_demos)/config/robots/simple_demo_robot.yaml" />
-    <rosparam command="load" file="$(find elevation_mapping_demos)/config/elevation_maps/simple_demo_map.yaml" />
-    <rosparam command="load" file="$(find elevation_mapping_demos)/config/postprocessing/postprocessor_pipeline.yaml" />
+  <node pkg="elevation_mapping" exec="elevation_mapping" name="elevation_mapping" output="screen" args="--ros-args --log-level debug">
+    <!-- Parameters from config/robots/simple_demo_robot.yaml -->
+    <param name="file_path" value="$(find-pkg-share elevation_mapping_demos)/sample_data/maze.ply" />
+    <param name="topic" value="/points" />
+    <param name="frame" value="map" />
+    <param name="rate" value="1.0" />
+    <param name="input_sources" value="['ground_truth_cloud']" />
+    <param name="ground_truth_cloud/type" value="pointcloud" />
+    <param name="ground_truth_cloud/topic" value="/points" />
+    <param name="ground_truth_cloud/queue_size" value="1" />
+    <param name="ground_truth_cloud/publish_on_update" value="true" />
+    <param name="ground_truth_cloud/sensor_processor/type" value="perfect" />
+    <param name="map_frame_id" value="map" />
+    <param name="robot_base_frame_id" value="base" />
+    <param name="robot_pose_with_covariance_topic" value="" /> <!-- Leaving this empty skipps pose covariance updates. -->
+    <param name="robot_pose_cache_size" value="200" />
+    <param name="track_point_frame_id" value="base" />
+    <param name="track_point_x" value="0.0" />
+    <param name="track_point_y" value="0.0" />
+    <param name="track_point_z" value="0.0" />
+
+    <!-- Parameters from config/elevation_maps/simple_demo_map.yaml -->
+    <param name="length_in_x" value="2.5" />
+    <param name="length_in_y" value="2.5" />
+    <param name="position_x" value="0.0" />
+    <param name="position_y" value="0.0" />
+    <param name="resolution" value="0.05" />
+    <param name="min_variance" value="0.000009" />
+    <param name="max_variance" value="0.01" />
+    <param name="mahalanobis_distance_threshold" value="2.5" />
+    <param name="multi_height_noise" value="0.0000009" />
+
+    <!-- Parameters from config/elevation_maps/simple_demo_map.yaml -->
+    <!-- <rosparam command="load" file="$(find-pkg-share elevation_mapping_demos)/config/postprocessing/postprocessor_pipeline.yaml" /> -->
   </node>
 
   <!-- Pre-condition: clone and build https://github.com/ANYbotics/point_cloud_io in your workspace -->
   <!-- Publish some points -->
-  <!-- <node pkg="point_cloud_io" type="read" name="read_ply" output="screen">
-    <param name="file_path" value="$(find elevation_mapping_demos)/sample_data/maze.ply" />
+  <node pkg="point_cloud_io" exec="read" name="read_ply" output="screen">
+    <!-- Parameters from config/robots/simple_demo_robot.yaml -->
+    <param name="file_path" value="$(find-pkg-share elevation_mapping_demos)/sample_data/maze.ply" />
     <param name="topic" value="/points" />
     <param name="frame" value="map" />
     <param name="rate" value="1.0" />
-  </node> -->
+    <param name="input_sources" value="['ground_truth_cloud']" />
+    <param name="ground_truth_cloud/type" value="pointcloud" />
+    <param name="ground_truth_cloud/topic" value="/points" />
+    <param name="ground_truth_cloud/queue_size" value="1" />
+    <param name="ground_truth_cloud/publish_on_update" value="true" />
+    <param name="ground_truth_cloud/sensor_processor/type" value="perfect" />
+    <param name="map_frame_id" value="map" />
+    <param name="robot_base_frame_id" value="base" />
+    <param name="robot_pose_with_covariance_topic" value="" /> <!-- Leaving this empty skipps pose covariance updates. -->
+    <param name="robot_pose_cache_size" value="200" />
+    <param name="track_point_frame_id" value="base" />
+    <param name="track_point_x" value="0.0" />
+    <param name="track_point_y" value="0.0" />
+    <param name="track_point_z" value="0.0" />
+  </node>
 
   <!-- Setup a transform between the world and the robot -->
-  <node pkg="tf" type="static_transform_publisher" name="world_to_robot" args="2.0 6.0 0 0 0.0 0 /map /base 100"/>
-
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="world_to_robot" args="--x 2.0 --y 6.0 --z 0 --roll 0 --pitch 0 --yaw 0 --frame-id /map --child-frame-id /base"/>
+  
   <!-- Launch visualizations for the resulting elevation map -->
-  <include file="$(find elevation_mapping_demos)/launch/visualization.launch" />
+  <!--<include file="$(find-pkg-share elevation_mapping_demos)/launch/visualization.launch" /> -->
 
   <!-- Launch RViz with the demo configuration -->
-  <node name="rviz" pkg="rviz" type="rviz" args="-d $(find elevation_mapping_demos)/rviz/elevation_map_visualization.rviz" />
+  <!--<node name="rviz2" pkg="rviz2" exec="rviz2" args="-d $(find-pkg-share elevation_mapping_demos)/rviz/elevation_map_visualization.rviz" /> -->
 
 </launch>
