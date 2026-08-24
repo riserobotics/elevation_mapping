@@ -43,7 +43,7 @@ ElevationMap::ElevationMap(rclcpp::Node* node)
       postprocessorPool_(
         (node->has_parameter("postprocessor_num_threads"))
         ? node_->get_parameter("postprocessor_num_threads").as_int()
-        : node_->declare_parameter<int>("postprocessor_num_threads", 1),
+        : 1,
         node_
       ),
       hasUnderlyingMap_(false) {}
