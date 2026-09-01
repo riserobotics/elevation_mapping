@@ -439,7 +439,7 @@ bool ElevationMapping::readParameters(bool reload) {
   this->get_parameter("init_submap_height_offset", parameters.initSubmapHeightOffset_);
   this->get_parameter("init_submap_variance", parameters.initSubmapVariance_);
   this->get_parameter("target_frame_init_submap", parameters.targetFrameInitSubmap_);
-  
+
   // SensorProcessor parameters. Deprecated, use the sensorProcessor from within input sources instead!
   //std::string sensorType = this->get_parameter("sensor_processor/type").as_string();
 

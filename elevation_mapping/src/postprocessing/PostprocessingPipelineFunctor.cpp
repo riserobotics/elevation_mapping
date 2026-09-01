@@ -21,6 +21,10 @@ PostprocessingPipelineFunctor::PostprocessingPipelineFunctor(rclcpp::Node* node)
   readParameters();
   const Parameters parameters{parameters_.getData()};
   publisher_ = node_->create_publisher<grid_map_msgs::msg::GridMap>(parameters.outputTopic_, rclcpp::QoS(1).transient_local());
+  if (publishPointCloud_) {
+    pc2_publisher_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("elevation_pointcloud", rclcpp::QoS(1).transient_local());
+  }
+
 
   // Setup filter chain.
   if (!node_->has_parameter(parameters.filterChainParametersName_) ||
@@ -41,12 +45,16 @@ void PostprocessingPipelineFunctor::declareParameters() {
   if (!node_->has_parameter("postprocessor_pipeline_name")) {
     node_->declare_parameter("postprocessor_pipeline_name", std::string("postprocessor_pipeline"));
   }
+  if (!node_->has_parameter("publish_point_cloud")) {
+    node_->declare_parameter("publish_point_cloud", false);
+  }
 }
 
 void PostprocessingPipelineFunctor::readParameters() {
   Parameters parameters;
   node_->get_parameter("output_topic", parameters.outputTopic_);
   node_->get_parameter("postprocessor_pipeline_name", parameters.filterChainParametersName_);
+  node_->get_parameter("publish_point_cloud", publishPointCloud_);
   parameters_.setData(parameters);
 }
 
@@ -69,10 +77,21 @@ void PostprocessingPipelineFunctor::publish(const GridMap& gridMap) const {
   // Publish filtered output grid map.
   std::unique_ptr<grid_map_msgs::msg::GridMap> outputMessage = grid_map::GridMapRosConverter::toMessage(gridMap);
   publisher_->publish(*outputMessage);
+  if (publishPointCloud_) {
+    std::unique_ptr<sensor_msgs::msg::PointCloud2> pcMessage = std::make_unique<sensor_msgs::msg::PointCloud2>();
+    std::string target_layer = "elevation";
+    grid_map::GridMapRosConverter::toPointCloud(gridMap, target_layer, *pcMessage);
+    pc2_publisher_->publish(*pcMessage);
+    RCLCPP_DEBUG(node_->get_logger(), "Elevation map raw has been published as pointcloud message.");
+  }
+
   RCLCPP_DEBUG(node_->get_logger(), "Elevation map raw has been published.");
 }
 
 bool PostprocessingPipelineFunctor::hasSubscribers() const {
+  if (publishPointCloud_) {
+    return publisher_->get_subscription_count() > 0 || pc2_publisher_->get_subscription_count() > 0;
+  }
   return publisher_->get_subscription_count() > 0;
 }
 

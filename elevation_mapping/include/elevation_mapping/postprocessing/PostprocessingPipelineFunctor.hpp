@@ -12,6 +12,7 @@
 #include <filters/filter_chain.hpp>
 #include <grid_map_core/GridMap.hpp>
 #include <grid_map_msgs/msg/grid_map.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 
 // Elevation Mapping
 #include "elevation_mapping/ThreadSafeDataWrapper.hpp"
@@ -79,6 +80,9 @@ class PostprocessingPipelineFunctor {
   //! Grid map publisher.
   rclcpp::Publisher<grid_map_msgs::msg::GridMap>::SharedPtr publisher_;
 
+  //! Point cloud publisher.
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pc2_publisher_;
+
   //! Filter chain.
   filters::FilterChain<grid_map::GridMap> filterChain_;
 
@@ -93,6 +97,9 @@ class PostprocessingPipelineFunctor {
 
   //! Flag indicating if the filter chain was successfully configured.
   bool filterChainConfigured_;
+
+  //! Whether to convert elevation map to pointcloud and publish
+  bool publishPointCloud_{false};
 };
 
 }  // namespace elevation_mapping
