@@ -7,6 +7,8 @@
  */
 
 #include "elevation_mapping/postprocessing/PostprocessingWorker.hpp"
+#include <sstream> // For debugging only
+#include <iostream>
 
 namespace elevation_mapping {
 

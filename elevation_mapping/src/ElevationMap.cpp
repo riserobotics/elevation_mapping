@@ -570,15 +570,9 @@ bool ElevationMap::postprocessAndPublishRawElevationMap() {
   if (!hasRawMapSubscribers()) {
     return false;
   }
-  //std::stringstream ss;
-  //ss << rawMap_["elevation"];
-  //RCLCPP_INFO(node_->get_logger(),"Before publishing:\n%s", ss.str().c_str());
   boost::recursive_mutex::scoped_lock scopedLock(rawMapMutex_);
   grid_map::GridMap rawMapCopy = rawMap_;
   scopedLock.unlock();
-  std::stringstream ss2;
-  ss2 << rawMapCopy["elevation"];
-  RCLCPP_INFO(node_->get_logger(),"Before publishing (copy):\n%s", ss2.str().c_str());
   return postprocessorPool_.runTask(rawMapCopy);
 }
 

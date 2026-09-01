@@ -69,9 +69,6 @@ void PostprocessingPipelineFunctor::publish(const GridMap& gridMap) const {
   // Publish filtered output grid map.
   std::unique_ptr<grid_map_msgs::msg::GridMap> outputMessage = grid_map::GridMapRosConverter::toMessage(gridMap);
   publisher_->publish(*outputMessage);
-  //std::stringstream ss;
-  //ss << gridMap["elevation"];
-  //RCLCPP_INFO(node_->get_logger(),"Worker published elevation:\n%s", ss.str().c_str());
   RCLCPP_DEBUG(node_->get_logger(), "Elevation map raw has been published.");
 }
 

@@ -66,11 +66,6 @@ ElevationMapping::ElevationMapping(const rclcpp::NodeOptions & options)
   lastPointCloudUpdateTime_ = this->now();
 
   RCLCPP_INFO(this->get_logger(), "Successfully launched node.");
-
-  //map_.getRawGridMap()["elevation"].setConstant(3.0);
-  //std::stringstream ss;
-  //ss << map_.getRawGridMap()["elevation"];
-  //RCLCPP_INFO(this->get_logger(),"After setting constant map:\n%s", ss.str().c_str());
 }
 
 void ElevationMapping::setupSubscribers() {  // TODO Handle deprecated point_cloud_topic and input_sources configuration.
