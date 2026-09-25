@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
   rclcpp::NodeOptions options;
   // override is required, as input source param names depend on device names
   // and device names are not known at compile time
-  options.automatically_declare_parameters_from_overrides(true);
+  //options.automatically_declare_parameters_from_overrides(true);
 
   std::shared_ptr<elevation_mapping::ElevationMapping> node = std::make_shared<elevation_mapping::ElevationMapping>(options);
   rclcpp::executors::MultiThreadedExecutor executor;

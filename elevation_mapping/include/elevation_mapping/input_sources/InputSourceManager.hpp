@@ -54,6 +54,7 @@ class InputSourceManager {
  protected:
   //! A list of input sources.
   std::vector<Input> sources_;
+  int sensor_number_;
 
   //! Node to load.
   rclcpp::Node* node_;

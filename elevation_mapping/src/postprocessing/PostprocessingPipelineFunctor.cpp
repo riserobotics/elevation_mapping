@@ -27,8 +27,7 @@ PostprocessingPipelineFunctor::PostprocessingPipelineFunctor(rclcpp::Node* node)
 
 
   // Setup filter chain.
-  if (!node_->has_parameter(parameters.filterChainParametersName_) ||
-      !filterChain_.configure(parameters.filterChainParametersName_, node_->get_node_logging_interface(), node_->get_node_parameters_interface())) {
+  if (!filterChain_.configure(parameters.filterChainParametersName_, node_->get_node_logging_interface(), node_->get_node_parameters_interface())) {
     RCLCPP_WARN(node_->get_logger(), "Could not configure the filter chain. Will publish the raw elevation map without postprocessing!");
     return;
   }
@@ -59,6 +58,7 @@ void PostprocessingPipelineFunctor::readParameters() {
 }
 
 grid_map::GridMap PostprocessingPipelineFunctor::operator()(GridMap& inputMap) {
+  RCLCPP_DEBUG(node_->get_logger(), "Performing filter chain.");
   if (not filterChainConfigured_) {
     RCLCPP_WARN_ONCE(node_->get_logger(), "No postprocessing pipeline was configured. Forwarding the raw elevation map!");
     return inputMap;
